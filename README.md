@@ -10,6 +10,8 @@
 * **дополнительное затемнение** — 0–90 % чёрным слоем поверх всех окон: экран можно сделать **темнее аппаратного минимума**;
 * **дополнительная подсветка** — 0–50 % белым слоем: экран можно сделать **ярче аппаратного максимума** (ценой небольшого снижения контраста).
 
+Настройки — свои у каждого монитора: выберите его в списке в окне.
+
 Слой рисуется через `zwlr_layer_shell_v1` (`LayerOverlay`), полностью прозрачен для мыши и клавиатуры и работает поверх обычных и полноэкранных окон. KDE рисует его без перехвата ввода, клики проходят сквозь.
 
 ![Скриншот](docs/screenshot.png)
@@ -17,6 +19,8 @@
 ## Возможности
 
 * Ползунки яркости монитора, затемнения и подсветки, кнопка «Сброс», статус DDC/CI.
+* Несколько мониторов: у каждого свои яркость, затемнение и подсветка; выбор монитора в окне.
+* Кнопка «Перезапустить PowerDevil» — если яркость «залипла» или KDE её сбросил.
 * Иконка в системном лотке: «Открыть», «Сброс», «Выход», текущие значения в заголовке.
 * Закрытие окна прячет его в лоток, приложение продолжает работать.
 * Один экземпляр: повторный запуск передаёт команду уже работающему процессу.
@@ -65,10 +69,12 @@ cd brightness-plus
 brightness-plus
 ```
 
+* **Монитор** — выберите монитор в списке; у каждого хранятся свои яркость, затемнение и подсветка.
 * **Яркость монитора** — аппаратная яркость по DDC/CI.
 * **Доп. затемнение** — чёрный слой; сильнее, чем умеет штатный ползунок KDE.
 * **Доп. подсветка** — белый слой; ярче аппаратного максимума. Затемнение и подсветка взаимоисключающие.
-* **Сброс** — монитор 100 %, затемнение и подсветка 0 %.
+* **Сброс** — все мониторы: 100 %, затемнение и подсветка 0 %.
+* **Перезапустить PowerDevil** — `systemctl --user restart plasma-powerdevil.service`.
 
 Значения затемнения/подсветки не сохраняются между запусками — после выхода экран возвращается к обычному виду.
 
@@ -82,14 +88,17 @@ brightness-plus down 10    # темнее на 10 %
 brightness-plus set 70     # яркость монитора 70 %
 brightness-plus dim 40     # затемнение 40 %
 brightness-plus boost 25   # подсветка 25 %
+brightness-plus monitor 2  # выбрать монитор (1..N)
 brightness-plus reset      # всё по умолчанию
+brightness-plus powerdevil # перезапустить PowerDevil
 brightness-plus show       # открыть окно
 brightness-plus quit       # выйти
 ```
 
 ## Как это работает
 
-* **Яркость монитора** пишется командой `ddcutil setvcp 10 N` и проверяется чтением `getvcp 10`; при сбое — повтор, затем запасной путь через `kscreen-doctor`.
+* **Яркость монитора** пишется командой `ddcutil --display N setvcp 10 V` и проверяется чтением `getvcp 10`; при сбое — повтор, затем запасной путь через `kscreen-doctor`.
+* **Мониторы** сопоставляются так: выходы KWin (`kscreen-doctor -j`) связываются с DDC-дисплеями по DRM-коннектору (`card1-HDMI-A-1` → `HDMI-A-1`). Для каждого монитора — свой номер DDC и свой слой затемнения.
 * **Затемнение/подсветка** — полноэкранное окно Wayland с `zwlr_layer_shell_v1` на слое `overlay`. Включён `Qt.WindowTransparentForInput`, а регион ввода оставлен пустым, поэтому слой не перехватывает клики. Для полупрозрачности вызывается `QQuickWindow.setDefaultAlphaBuffer(True)` до создания окон.
 * **Трей** — StatusNotifierItem через `libayatana-appindicator`: штатный `QSystemTrayIcon` на Wayland в Plasma не регистрируется.
 
@@ -116,8 +125,9 @@ MIT — см. [LICENSE](LICENSE).
 **Brightness+** is a tiny brightness utility for KDE Plasma 6 on Wayland:
 hardware brightness via DDC/CI, a click-through black overlay for dimming
 *below* the monitor's minimum, and a white overlay for boosting *above* the
-maximum. Written in Python + Qt Quick (PySide6); tray icon via
-StatusNotifierItem. Install with `./install.sh`, launch `brightness-plus`.
+maximum. Per-monitor settings, a PowerDevil restart button, and a tray icon.
+Written in Python + Qt Quick (PySide6); tray icon via StatusNotifierItem.
+Install with `./install.sh`, launch `brightness-plus`.
 Requires Wayland, `ddcutil`, PySide6, Kirigami, layer-shell-qt.
 MIT licensed.
 

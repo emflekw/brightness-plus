@@ -7,9 +7,9 @@ Kirigami.ApplicationWindow {
     id: root
 
     width: 400
-    height: 470
+    height: 575
     minimumWidth: 360
-    minimumHeight: 450
+    minimumHeight: 545
     title: "Яркость+"
 
     pageStack.initialPage: Kirigami.Page {
@@ -31,19 +31,30 @@ Kirigami.ApplicationWindow {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: 2
 
                     Controls.Label {
                         text: "Яркость+"
                         font.bold: true
                         font.pointSize: 14
                     }
-                    Controls.Label {
+
+                    Controls.ComboBox {
+                        id: monitorCombo
                         Layout.fillWidth: true
-                        text: backend.monitor.length ? backend.monitor : "Монитор"
-                        opacity: 0.65
-                        font.pointSize: 9
-                        elide: Text.ElideRight
+                        model: backend.monitors
+                        currentIndex: backend.monitorIndex
+                        onActivated: backend.selectMonitor(currentIndex)
+                    }
+
+                    Connections {
+                        target: backend
+                        function onMonitorIndexChanged() {
+                            monitorCombo.currentIndex = backend.monitorIndex
+                        }
+                        function onMonitorsChanged() {
+                            monitorCombo.currentIndex = backend.monitorIndex
+                        }
                     }
                 }
             }
@@ -181,6 +192,21 @@ Kirigami.ApplicationWindow {
                     opacity: 0.55
                     font.pointSize: 8
                 }
+            }
+
+            Controls.Button {
+                Layout.fillWidth: true
+                text: "Перезапустить PowerDevil"
+                icon.name: "view-refresh"
+                onClicked: backend.restartPowerDevil()
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                text: "Если яркость «залипла» или KDE её сбросил: systemctl --user restart plasma-powerdevil.service"
+                opacity: 0.55
+                font.pointSize: 8
+                wrapMode: Text.WordWrap
             }
         }
     }
