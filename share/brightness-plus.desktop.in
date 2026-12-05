@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Яркость+
+Name[en]=Brightness+
+GenericName=Яркость экрана
+Comment=Яркость монитора по DDC/CI, затемнение ниже минимума KDE и подсветка выше максимума
+Exec=@BIN@
+TryExec=@BIN@
+Icon=brightness-high
+Terminal=false
+Categories=System;
+Keywords=brightness;dim;screen;яркость;затемнение;подсветка;экран;
+StartupNotify=true
+X-KDE-StartupNotify=true

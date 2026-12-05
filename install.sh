@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Установка «Яркости+» в домашний каталог пользователя.
+set -euo pipefail
+
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+PREFIX="$DATA/brightness-plus"
+BIN="$HOME/.local/bin"
+APPS="$DATA/applications"
+
+mkdir -p "$PREFIX" "$BIN" "$APPS"
+
+install -m 0644 "$SRC/brightness_plus.py" "$PREFIX/brightness_plus.py"
+install -m 0644 "$SRC/Main.qml" "$PREFIX/Main.qml"
+install -m 0644 "$SRC/Overlay.qml" "$PREFIX/Overlay.qml"
+
+cat > "$BIN/brightness-plus" <<EOF
+#!/bin/sh
+exec /usr/bin/python3 "$PREFIX/brightness_plus.py" "\$@"
+EOF
+chmod 0755 "$BIN/brightness-plus"
+
+sed "s|@BIN@|$BIN/brightness-plus|g" \
+    "$SRC/share/brightness-plus.desktop.in" > "$APPS/brightness-plus.desktop"
+
+if command -v desktop-file-validate >/dev/null 2>&1; then
+    desktop-file-validate "$APPS/brightness-plus.desktop" || true
+fi
+if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 >/dev/null 2>&1 || true
+fi
+
+echo "Готово."
+echo "  файлы:  $PREFIX"
+echo "  запуск: $BIN/brightness-plus"
+echo "  меню:   «Яркость+»"
+echo
+echo "Если приложение уже было запущено — перезапустите его,"
+echo "чтобы загрузилась новая версия:"
+echo "  $BIN/brightness-plus quit && $BIN/brightness-plus"

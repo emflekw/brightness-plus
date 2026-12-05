@@ -1,0 +1,124 @@
+# Яркость+ (Brightness+)
+
+> Сделано по приколу и навайбкожено с **DeepSeek V4.1 Flash**. Не воспринимайте слишком серьёзно 🙂
+
+![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
+
+Лёгкая утилита яркости для **KDE Plasma 6 / Wayland** с тремя режимами:
+
+* **яркость монитора** — напрямую по DDC/CI, 0–100 % (то же, что у штатного ползунка KDE, но с проверкой записи);
+* **дополнительное затемнение** — 0–90 % чёрным слоем поверх всех окон: экран можно сделать **темнее аппаратного минимума**;
+* **дополнительная подсветка** — 0–50 % белым слоем: экран можно сделать **ярче аппаратного максимума** (ценой небольшого снижения контраста).
+
+Слой рисуется через `zwlr_layer_shell_v1` (`LayerOverlay`), полностью прозрачен для мыши и клавиатуры и работает поверх обычных и полноэкранных окон. KDE рисует его без перехвата ввода, клики проходят сквозь.
+
+![Скриншот](docs/screenshot.png)
+
+## Возможности
+
+* Ползунки яркости монитора, затемнения и подсветки, кнопка «Сброс», статус DDC/CI.
+* Иконка в системном лотке: «Открыть», «Сброс», «Выход», текущие значения в заголовке.
+* Закрытие окна прячет его в лоток, приложение продолжает работать.
+* Один экземпляр: повторный запуск передаёт команду уже работающему процессу.
+* CLI-команды — удобно повесить на глобальные горячие клавиши.
+* Без root, без патчей KDE и без фоновых эффектов композитора. В покое — 0 % CPU.
+
+## Требования
+
+* KDE Plasma 6, сессия **Wayland** (на X11 слой не работает);
+* `ddcutil` — доступ к яркости монитора;
+* `PySide6` (Qt 6 Quick);
+* QML-модули: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
+* для иконки в лотке: `libayatana-appindicator`, `python-gobject`, `gtk3` (без них приложение работает, но без трея).
+
+Arch Linux:
+
+```bash
+sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
+    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+```
+
+Проверьте, что монитор отвечает по DDC/CI:
+
+```bash
+ddcutil detect
+ddcutil getvcp 10
+```
+
+## Установка
+
+```bash
+git clone https://github.com/emflekw/brightness-plus.git
+cd brightness-plus
+./install.sh
+```
+
+Скрипт кладёт файлы в `~/.local/share/brightness-plus`, создаёт команду
+`~/.local/bin/brightness-plus` и пункт «Яркость+» в меню приложений.
+Убедитесь, что `~/.local/bin` есть в `PATH`.
+
+## Использование
+
+Откройте «Яркость+» из меню приложений или запустите:
+
+```bash
+brightness-plus
+```
+
+* **Яркость монитора** — аппаратная яркость по DDC/CI.
+* **Доп. затемнение** — чёрный слой; сильнее, чем умеет штатный ползунок KDE.
+* **Доп. подсветка** — белый слой; ярче аппаратного максимума. Затемнение и подсветка взаимоисключающие.
+* **Сброс** — монитор 100 %, затемнение и подсветка 0 %.
+
+Значения затемнения/подсветки не сохраняются между запусками — после выхода экран возвращается к обычному виду.
+
+### Горячие клавиши
+
+«Системные настройки → Сочетания клавиш → Команда»:
+
+```bash
+brightness-plus up 10      # ярче на 10 %
+brightness-plus down 10    # темнее на 10 %
+brightness-plus set 70     # яркость монитора 70 %
+brightness-plus dim 40     # затемнение 40 %
+brightness-plus boost 25   # подсветка 25 %
+brightness-plus reset      # всё по умолчанию
+brightness-plus show       # открыть окно
+brightness-plus quit       # выйти
+```
+
+## Как это работает
+
+* **Яркость монитора** пишется командой `ddcutil setvcp 10 N` и проверяется чтением `getvcp 10`; при сбое — повтор, затем запасной путь через `kscreen-doctor`.
+* **Затемнение/подсветка** — полноэкранное окно Wayland с `zwlr_layer_shell_v1` на слое `overlay`. Включён `Qt.WindowTransparentForInput`, а регион ввода оставлен пустым, поэтому слой не перехватывает клики. Для полупрозрачности вызывается `QQuickWindow.setDefaultAlphaBuffer(True)` до создания окон.
+* **Трей** — StatusNotifierItem через `libayatana-appindicator`: штатный `QSystemTrayIcon` на Wayland в Plasma не регистрируется.
+
+## Ограничения
+
+* Только Wayland и KDE Plasma 6 (используется `org.kde.layershell`).
+* Качество и доступность DDC/CI зависят от монитора, кабеля и порта.
+* Программная подсветка повышает чёрный уровень, поэтому контраст немного падает — это физическое ограничение подхода.
+
+## Удаление
+
+```bash
+./uninstall.sh
+```
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
+
+---
+
+### English
+
+**Brightness+** is a tiny brightness utility for KDE Plasma 6 on Wayland:
+hardware brightness via DDC/CI, a click-through black overlay for dimming
+*below* the monitor's minimum, and a white overlay for boosting *above* the
+maximum. Written in Python + Qt Quick (PySide6); tray icon via
+StatusNotifierItem. Install with `./install.sh`, launch `brightness-plus`.
+Requires Wayland, `ddcutil`, PySide6, Kirigami, layer-shell-qt.
+MIT licensed.
+
+Made for fun, vibe-coded with **DeepSeek V4.1 Flash**.
