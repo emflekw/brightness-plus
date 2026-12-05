@@ -1,5 +1,7 @@
 # Яркость+ (Brightness+)
 
+[English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · **Русский**
+
 > Сделано по приколу и навайбкожено с **DeepSeek V4.1 Flash**. Не воспринимайте слишком серьёзно 🙂
 
 ![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
@@ -118,21 +120,3 @@ brightness-plus quit       # выйти
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
-
----
-
-### English
-
-**Brightness+** is a tiny brightness utility for KDE Plasma 6 on Wayland:
-hardware brightness via DDC/CI, a click-through black overlay for dimming
-*below* the monitor's minimum, and a white overlay for boosting *above* the
-maximum. Per-monitor settings, a PowerDevil restart button, and a tray icon.
-Written in Python + Qt Quick (PySide6); tray icon via StatusNotifierItem.
-Install with `./install.sh`, launch `brightness-plus`.
-Requires Wayland, `ddcutil`, PySide6, Kirigami, layer-shell-qt.
-MIT licensed.
-
-Multi-monitor mode was tested on a single display only — the second monitor
-died, so two displays at once were not verified.
-
-Made for fun, vibe-coded with **DeepSeek V4.1 Flash**.
