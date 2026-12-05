@@ -26,6 +26,7 @@ Le calque est dessiné via `zwlr_layer_shell_v1` (`LayerOverlay`), il est totale
 * Icône dans la zone de notification : « Ouvrir », « Réinitialiser », « Quitter », valeurs actuelles dans le titre.
 * Fermer la fenêtre la masque dans la zone de notification, l'application continue de tourner.
 * Instance unique : un nouveau lancement envoie la commande au processus déjà actif.
+* Case « Lancer automatiquement à la connexion » — démarre l'application réduite dans la zone de notification. La fenêtre a une taille fixe et ne peut pas être agrandie.
 * Commandes CLI — pratiques pour des raccourcis clavier globaux.
 * Sans root, sans patch de KDE et sans effets d'arrière-plan du compositeur. Au repos : 0 % de CPU.
 

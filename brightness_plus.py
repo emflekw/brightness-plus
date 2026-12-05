@@ -75,6 +75,7 @@ class Brightness(QObject):
     monitorChanged = Signal()
     monitorsChanged = Signal()
     monitorIndexChanged = Signal()
+    autostartChanged = Signal()
     trayAvailableChanged = Signal()
     allowCloseChanged = Signal()
 
@@ -94,6 +95,7 @@ class Brightness(QObject):
         self._tray = False
         self._allow_close = False
         self._window = None
+        self._autostart = os.path.exists(self._autostart_path())
 
         # очередь «последнее значение побеждает» по каждому монитору
         self._pending: dict[str, int] = {}
@@ -127,6 +129,33 @@ class Brightness(QObject):
             self._pending[key] = value
         self._wake.set()
 
+    def _autostart_path(self) -> str:
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+        return os.path.join(base, "autostart", f"{APP_ID}.desktop")
+
+    def _self_command(self) -> str:
+        wrapper = os.path.expanduser("~/.local/bin/brightness-plus")
+        if os.path.exists(wrapper):
+            return wrapper
+        found = shutil.which("brightness-plus")
+        if found:
+            return found
+        return os.path.abspath(sys.argv[0])
+
+    def _autostart_text(self) -> str:
+        command = self._self_command().replace('"', '\\"')
+        return (
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=Яркость+\n"
+            "Comment=Яркость+ — автозапуск при входе в систему\n"
+            f'Exec="{command}" autostart\n'
+            "Icon=brightness-high\n"
+            "Terminal=false\n"
+            "Categories=System;\n"
+            "X-GNOME-Autostart-enabled=true\n"
+        )
+
     # ---------- свойства для QML ----------
 
     def _get_hw(self) -> int:
@@ -154,6 +183,9 @@ class Brightness(QObject):
     def _get_index(self) -> int:
         return self._index
 
+    def _get_autostart(self) -> bool:
+        return self._autostart
+
     def _get_tray(self) -> bool:
         return self._tray
 
@@ -167,6 +199,7 @@ class Brightness(QObject):
     monitor = Property(str, _get_monitor, notify=monitorChanged)
     monitors = Property(list, _get_monitors, notify=monitorsChanged)
     monitorIndex = Property(int, _get_index, notify=monitorIndexChanged)
+    autostart = Property(bool, _get_autostart, notify=autostartChanged)
     trayAvailable = Property(bool, _get_tray, notify=trayAvailableChanged)
     allowClose = Property(bool, _get_allow_close, notify=allowCloseChanged)
 
@@ -181,6 +214,24 @@ class Brightness(QObject):
         if self._allow_close != value:
             self._allow_close = value
             self.allowCloseChanged.emit()
+
+    @Slot(bool)
+    def setAutostart(self, enabled: bool) -> None:
+        """Создаёт или удаляет .desktop-файл автозапуска."""
+        path = self._autostart_path()
+        try:
+            if enabled:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(self._autostart_text())
+            elif os.path.exists(path):
+                os.remove(path)
+        except OSError as exc:
+            self._statusSet.emit(f"автозапуск: {exc}")
+        state = os.path.exists(path)
+        if state != self._autostart:
+            self._autostart = state
+            self.autostartChanged.emit()
 
     def attachWindow(self, window) -> None:
         self._window = window
@@ -785,7 +836,7 @@ def main() -> int:
     # ---------- стартовое состояние ----------
     auto_hide = bool(command) and command.split()[0].lower() in (
         "set", "dim", "boost", "up", "down", "brighter", "darker", "reset",
-        "monitor", "powerdevil", "kick", "hide", "quit",
+        "monitor", "powerdevil", "kick", "hide", "quit", "autostart",
     )
     if not auto_hide:
         show_window()

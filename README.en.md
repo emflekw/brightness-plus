@@ -26,6 +26,7 @@ The overlay is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), is fully transp
 * System tray icon: «Open», «Reset», «Quit», with the current values in the title.
 * Closing the window hides it to the tray; the app keeps running.
 * Single instance: launching it again sends the command to the running process.
+* «Start automatically at login» checkbox — the app starts minimized to the tray. The window has a fixed size and cannot be maximized.
 * CLI commands — handy for global keyboard shortcuts.
 * No root, no KDE patches, no background compositor effects. Idle CPU usage: 0 %.
 

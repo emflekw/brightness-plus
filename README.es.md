@@ -26,6 +26,7 @@ La capa se dibuja mediante `zwlr_layer_shell_v1` (`LayerOverlay`), es totalmente
 * Icono en la bandeja del sistema: «Abrir», «Restablecer», «Salir», con los valores actuales en el título.
 * Al cerrar la ventana se oculta en la bandeja y la aplicación sigue funcionando.
 * Instancia única: al volver a iniciarla, envía el comando al proceso que ya está en marcha.
+* Casilla «Iniciar automáticamente al iniciar sesión» — inicia la aplicación minimizada en la bandeja. La ventana tiene tamaño fijo y no se puede maximizar.
 * Comandos CLI — cómodos para atajos de teclado globales.
 * Sin root, sin parches de KDE y sin efectos de fondo del compositor. En reposo: 0 % de CPU.
 

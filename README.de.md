@@ -26,6 +26,7 @@ Die Überlagerung wird über `zwlr_layer_shell_v1` (`LayerOverlay`) gezeichnet, 
 * Symbol im Infobereich: «Öffnen», «Zurücksetzen», «Beenden», aktuelle Werte im Titel.
 * Beim Schließen wird das Fenster in den Infobereich ausgeblendet, die App läuft weiter.
 * Einzelinstanz: ein erneuter Start schickt den Befehl an den laufenden Prozess.
+* Kontrollkästchen «Beim Anmelden automatisch starten» — startet die App minimiert im Infobereich. Das Fenster hat eine feste Größe und lässt sich nicht maximieren.
 * CLI-Befehle — praktisch für globale Tastenkürzel.
 * Kein Root, keine KDE-Patches, keine Hintergrundeffekte des Compositors. Im Leerlauf 0 % CPU.
 

@@ -7,9 +7,11 @@ Kirigami.ApplicationWindow {
     id: root
 
     width: 400
-    height: 575
-    minimumWidth: 360
-    minimumHeight: 545
+    height: 620
+    minimumWidth: 400
+    maximumWidth: 400
+    minimumHeight: 620
+    maximumHeight: 620
     title: "Яркость+"
 
     pageStack.initialPage: Kirigami.Page {
@@ -191,6 +193,21 @@ Kirigami.ApplicationWindow {
                     text: backend.status
                     opacity: 0.55
                     font.pointSize: 8
+                }
+            }
+
+            Controls.CheckBox {
+                id: autostartCheck
+                Layout.fillWidth: true
+                text: "Автозапуск при входе в систему"
+                checked: backend.autostart
+                onToggled: backend.setAutostart(checked)
+
+                Connections {
+                    target: backend
+                    function onAutostartChanged() {
+                        autostartCheck.checked = backend.autostart
+                    }
                 }
             }
 

@@ -26,6 +26,7 @@ A camada é desenhada via `zwlr_layer_shell_v1` (`LayerOverlay`), é totalmente 
 * Ícone na bandeja do sistema: «Abrir», «Redefinir», «Sair», com os valores atuais no título.
 * Fechar a janela a esconde na bandeja e o aplicativo continua rodando.
 * Instância única: iniciar de novo envia o comando ao processo que já está em execução.
+* Caixa «Iniciar automaticamente ao entrar» — inicia o aplicativo minimizado na bandeja. A janela tem tamanho fixo e não pode ser maximizada.
 * Comandos de CLI — práticos para atalhos de teclado globais.
 * Sem root, sem patches no KDE e sem efeitos de fundo do compositor. Em repouso: 0 % de CPU.
 
