@@ -107,6 +107,7 @@ brightness-plus quit       # выйти
 * Только Wayland и KDE Plasma 6 (используется `org.kde.layershell`).
 * Качество и доступность DDC/CI зависят от монитора, кабеля и порта.
 * Программная подсветка повышает чёрный уровень, поэтому контраст немного падает — это физическое ограничение подхода.
+* Мультимониторный режим проверен только на одном экране: второй монитор умер, поэтому работу двух дисплеев одновременно проверить не удалось. Код рассчитан на несколько мониторов, но это не тестировалось.
 
 ## Удаление
 
@@ -130,5 +131,8 @@ Written in Python + Qt Quick (PySide6); tray icon via StatusNotifierItem.
 Install with `./install.sh`, launch `brightness-plus`.
 Requires Wayland, `ddcutil`, PySide6, Kirigami, layer-shell-qt.
 MIT licensed.
+
+Multi-monitor mode was tested on a single display only — the second monitor
+died, so two displays at once were not verified.
 
 Made for fun, vibe-coded with **DeepSeek V4.1 Flash**.
