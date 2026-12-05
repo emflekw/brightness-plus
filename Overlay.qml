@@ -3,12 +3,11 @@ import QtQuick.Window
 import org.kde.layershell as LS
 
 // Полноэкранный, полностью «прозрачный» для ввода слой поверх всех окон.
-// Управляется из Python: dimOpacity/boostOpacity (0..1) и visible.
+// Управляется из Python: dimOpacity (0..1) и visible.
 Window {
     id: root
 
     property real dimOpacity: 0.0
-    property real boostOpacity: 0.0
 
     // flags обязаны быть заданы до visible, иначе Qt может не установить
     // пустой input region и слой начнёт перехватывать клики.
@@ -26,11 +25,5 @@ Window {
         anchors.fill: parent
         color: "black"
         opacity: root.dimOpacity
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        color: "white"
-        opacity: root.boostOpacity
     }
 }

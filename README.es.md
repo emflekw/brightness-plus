@@ -8,9 +8,9 @@
 
 Una utilidad de brillo ligera para **KDE Plasma 6 / Wayland** con tres modos:
 
-* **brillo del monitor** — directamente por DDC/CI, 0–100 % (el mismo rango que el control de KDE, pero con verificación de escritura);
+* **brillo del monitor** — 0–100 %: DDC/CI para monitores externos, KWin o la retroiluminación (`/sys/class/backlight`, `brightnessctl`) para portátiles;
 * **atenuación adicional** — una capa negra del 0–90 % sobre todas las ventanas: se puede ir **por debajo del mínimo del hardware**;
-* **aclarado adicional** — una capa blanca del 0–50 %: se puede ir **por encima del máximo del hardware** (a costa de un contraste algo menor).
+* **contraste** — 0–100 %: DDC/CI (VCP 12) para monitores externos y una curva ICC por software mediante KWin para portátiles y pantallas sin DDC/CI.
 
 Los ajustes son por monitor: elígelo en la lista de la ventana.
 
@@ -20,8 +20,8 @@ La capa se dibuja mediante `zwlr_layer_shell_v1` (`LayerOverlay`), es totalmente
 
 ## Funciones
 
-* Controles de brillo del monitor, atenuación y aclarado, botón «Restablecer» y estado de DDC/CI.
-* Varios monitores: cada uno tiene su propio brillo, atenuación y aclarado; elige el monitor en la ventana.
+* Controles de brillo del monitor, contraste y atenuación, botón «Restablecer» e indicador del backend activo (DDC/CI, KWin o Backlight).
+* Varios monitores: cada uno tiene su propio brillo, contraste y atenuación; elige el monitor en la ventana.
 * Botón «Reiniciar PowerDevil» — si el brillo se «queda bloqueado» o KDE lo restablece.
 * Icono en la bandeja del sistema: «Abrir», «Restablecer», «Salir», con los valores actuales en el título.
 * Al cerrar la ventana se oculta en la bandeja y la aplicación sigue funcionando.
@@ -33,7 +33,8 @@ La capa se dibuja mediante `zwlr_layer_shell_v1` (`LayerOverlay`), es totalmente
 ## Requisitos
 
 * KDE Plasma 6, sesión **Wayland** (la capa no funciona en X11);
-* `ddcutil` — acceso al brillo del monitor;
+* `ddcutil` — monitores externos por DDC/CI (opcional: sin él se usan KWin y la retroiluminación);
+* `brightnessctl` — opcional, para la retroiluminación de portátiles;
 * `PySide6` (Qt 6 Quick);
 * módulos QML: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
 * para el icono de la bandeja: `libayatana-appindicator`, `python-gobject`, `gtk3` (sin ellos la app funciona, pero sin icono).
@@ -68,10 +69,10 @@ de aplicaciones. Asegúrate de que `~/.local/bin` esté en el `PATH`.
 
 En las [releases](https://github.com/emflekw/brightness-plus/releases) hay paquetes ya compilados:
 
-* `Brightness_1.0.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.0.0_all.deb`
-* `Brightness-1.0.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.0.0-1.noarch.rpm`
-* `brightness-plus-1.0.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.0.0-1-any.pkg.tar.zst`
-* `Brightness-1.0.0.tar.gz` — archivo portable: `tar -xzf Brightness-1.0.0.tar.gz && cd brightness-plus-1.0.0 && ./install.sh`
+* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
+* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
+* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
+* `Brightness-1.1.0.tar.gz` — archivo portable: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
 
 Las sumas de comprobación están en `SHA256SUMS`.
 
@@ -83,14 +84,14 @@ Abre «Яркость+» desde el menú de aplicaciones o ejecuta:
 brightness-plus
 ```
 
-* **Monitor** — elige un monitor en la lista; cada uno conserva su brillo, atenuación y aclarado.
-* **Brillo del monitor** — brillo del hardware por DDC/CI.
-* **Atenuación adicional** — capa negra; más oscuro de lo que permite el control de KDE.
-* **Aclarado adicional** — capa blanca; más brillante que el máximo del hardware. Atenuación y aclarado son mutuamente excluyentes.
-* **Restablecer** — todos los monitores: 100 %, atenuación y aclarado a 0 %.
+* **Monitor** — elige un monitor en la lista; cada uno conserva su brillo, contraste y atenuación.
+* **Brillo del monitor** — DDC/CI para un monitor externo, KWin o retroiluminación para un portátil.
+* **Contraste** — DDC/CI (VCP 12) para un monitor externo, curva ICC por software para un portátil. Al iniciar se lee el contraste actual y se guarda como valor predeterminado.
+* **Atenuación adicional** — capa negra; más oscuro de lo que permite el control de KDE. No entra en conflicto con el contraste.
+* **Restablecer** — todos los monitores: brillo 100 %, atenuación 0 %, contraste al valor leído al iniciar.
 * **Reiniciar PowerDevil** — `systemctl --user restart plasma-powerdevil.service`.
 
-Los valores de atenuación/aclarado no se guardan entre ejecuciones — al salir, la pantalla vuelve a la normalidad.
+Los valores de atenuación no se guardan entre ejecuciones — al salir, la pantalla vuelve a la normalidad. El contraste de un monitor externo se queda en el monitor; el perfil ICC se elimina al salir.
 
 ### Atajos de teclado
 
@@ -101,7 +102,7 @@ brightness-plus up 10      # 10 % más de brillo
 brightness-plus down 10    # 10 % menos de brillo
 brightness-plus set 70     # brillo del monitor 70 %
 brightness-plus dim 40     # atenuación 40 %
-brightness-plus boost 25   # aclarado 25 %
+brightness-plus contrast 70 # contraste 70 %
 brightness-plus monitor 2  # elegir monitor (1..N)
 brightness-plus reset      # todo por defecto
 brightness-plus powerdevil # reiniciar PowerDevil
@@ -111,16 +112,18 @@ brightness-plus quit       # salir
 
 ## Cómo funciona
 
-* **El brillo del monitor** se escribe con `ddcutil --display N setvcp 10 V` y se verifica leyendo `getvcp 10`; si falla, se reintenta y luego se usa `kscreen-doctor` como alternativa.
-* **Los monitores** se emparejan así: las salidas de KWin (`kscreen-doctor -j`) se vinculan con las pantallas DDC por el conector DRM (`card1-HDMI-A-1` → `HDMI-A-1`). Cada monitor tiene su propio número DDC y su propia capa de atenuación.
-* **Atenuación/aclarado** — una ventana Wayland a pantalla completa con `zwlr_layer_shell_v1` en la capa `overlay`. `Qt.WindowTransparentForInput` está activado y la región de entrada se deja vacía, así que la capa no intercepta clics. Para la semitransparencia se llama a `QQuickWindow.setDefaultAlphaBuffer(True)` antes de crear las ventanas.
+* **El brillo** se escribe con `ddcutil --display N setvcp 10 V` y se verifica leyendo `getvcp 10`; si el bus está ocupado, hasta tres reintentos. Si una salida no está en `ddcutil` (portátil, pantalla sin DDC/CI), no se toca el I2C: se usa `kscreenctl`/`kscreen-doctor` y luego `/sys/class/backlight` o `brightnessctl`.
+* **El contraste** se escribe en VCP 12 para monitores DDC/CI y se verifica leyendo. Para portátiles y pantallas sin DDC/CI se crea un perfil ICC temporal con la curva de contraste y se aplica con `kscreenctl … set-icc-profile` (equivalente a `kscreen-doctor output.<NAME>.iccProfilePath`); al salir se restaura el perfil original.
+* **Los monitores** se emparejan así: las salidas de KWin (`kscreenctl list-outputs --json`) se vinculan con las pantallas DDC por el conector DRM (`card1-HDMI-A-1` → `HDMI-A-1`). Cada monitor tiene su propio número DDC y su propia capa de atenuación.
+* **Antirrebote y bloqueo** — el control tiene 180 ms de antirrebote, todas las llamadas a `ddcutil` comparten un bloqueo y se reintentan cuando el bus está ocupado (conflicto con PowerDevil).
+* **Atenuación** — una ventana Wayland a pantalla completa con `zwlr_layer_shell_v1` en la capa `overlay`. `Qt.WindowTransparentForInput` está activado y la región de entrada se deja vacía, así que la capa no intercepta clics. Para la semitransparencia se llama a `QQuickWindow.setDefaultAlphaBuffer(True)` antes de crear las ventanas.
 * **Bandeja** — un StatusNotifierItem mediante `libayatana-appindicator`: el `QSystemTrayIcon` integrado de Qt no se registra en Wayland con Plasma.
 
 ## Limitaciones
 
 * Solo Wayland y KDE Plasma 6 (usa `org.kde.layershell`).
 * La calidad y disponibilidad de DDC/CI dependen del monitor, el cable y el puerto.
-* El aclarado por software eleva el nivel de negro, así que el contraste baja un poco — es una limitación física de este enfoque.
+* El contraste por software en portátiles es una curva ICC: solo actúa mientras KWin aplica el perfil de color y no cambia la retroiluminación física del panel. En pantallas HDR el comportamiento puede ser distinto.
 * El modo multimonitor solo se probó en una pantalla: el segundo monitor murió, así que no se pudo verificar el funcionamiento de dos pantallas a la vez. El código admite varios monitores, pero no se ha probado. Помянем.
 
 ## Desinstalación

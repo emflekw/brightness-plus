@@ -63,12 +63,13 @@ Priority: optional
 Architecture: all
 Maintainer: emflekw <282206632+emflekw@users.noreply.github.com>
 Installed-Size: $INSTALLED_SIZE
-Depends: python3, ddcutil, python3-pyside6.qml | python3-pyside6
-Recommends: qml6-module-org-kde-kirigami | qml6-module-org-kde-kirigami2, qml6-module-org-kde-layershell | layer-shell-qt, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick, libayatana-appindicator3-1 | libappindicator3-1, python3-gi, gir1.2-ayatanaappindicator3-0.1, libgtk-3-0
-Description: Brightness+ — brightness, dimming and boost for KDE Plasma 6 Wayland
- A tiny brightness utility: hardware brightness via DDC/CI, a click-through
- black overlay for dimming below the monitor minimum, and a white overlay for
- boosting above the maximum. Per-monitor settings, tray icon and autostart.
+Depends: python3, python3-pyside6.qml | python3-pyside6
+Recommends: ddcutil, brightnessctl, qml6-module-org-kde-kirigami | qml6-module-org-kde-kirigami2, qml6-module-org-kde-layershell | layer-shell-qt, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick, libayatana-appindicator3-1 | libappindicator3-1, python3-gi, gir1.2-ayatanaappindicator3-0.1, libgtk-3-0
+Description: Brightness+ — brightness, dimming and contrast for KDE Plasma 6 Wayland
+ A tiny brightness utility: monitor brightness via DDC/CI, KWin or the
+ backlight, a click-through black overlay for dimming below the monitor
+ minimum, and contrast control via DDC/CI VCP 12 or a software ICC curve.
+ Per-monitor settings, tray icon and autostart.
 EOF
 chmod 0644 "$DEB/DEBIAN/control"
 (cd "$DEB" && find usr -type f -exec md5sum {} + > DEBIAN/md5sums)
@@ -100,7 +101,7 @@ cat > "$ARCH/.PKGINFO" <<EOF
 pkgname = brightness-plus
 pkgbase = brightness-plus
 pkgver = $VERSION-$RELEASE
-pkgdesc = DDC/CI brightness, dimming and boost for KDE Plasma 6 / Wayland
+pkgdesc = Brightness, dimming and contrast for KDE Plasma 6 / Wayland
 url = https://github.com/emflekw/brightness-plus
 builddate = $(date +%s)
 packager = emflekw <282206632+emflekw@users.noreply.github.com>
@@ -109,10 +110,11 @@ arch = any
 license = MIT
 depend = python
 depend = pyside6
-depend = ddcutil
 depend = kirigami
 depend = layer-shell-qt
 depend = qqc2-desktop-style
+optdepend = ddcutil: DDC/CI brightness and contrast for external monitors
+optdepend = brightnessctl: backlight control for laptops
 optdepend = libayatana-appindicator: tray icon
 optdepend = python-gobject: tray icon
 optdepend = gtk3: tray icon

@@ -8,9 +8,9 @@
 
 一款適用於 **KDE Plasma 6 / Wayland** 的輕量級亮度工具，具備三種模式：
 
-* **螢幕亮度** — 透過 DDC/CI 直接控制，0–100 %（與 KDE 內建滑桿範圍相同，但會驗證寫入結果）；
+* **螢幕亮度** — 0–100 %：外接螢幕走 DDC/CI，筆電走 KWin 或背光（`/sys/class/backlight`、`brightnessctl`）；
 * **額外變暗** — 在所有視窗上方疊加 0–90 % 的黑色圖層：可以比硬體最低亮度**更暗**；
-* **額外提亮** — 疊加 0–50 % 的白色圖層：可以比硬體最高亮度**更亮**（代價是對比度略微下降）。
+* **對比度** — 0–100 %：外接螢幕走 DDC/CI（VCP 12），筆電和無 DDC/CI 的螢幕走 KWin 軟體 ICC 曲線。
 
 每台螢幕單獨設定：在視窗的列表中選擇螢幕。
 
@@ -20,8 +20,8 @@
 
 ## 功能
 
-* 螢幕亮度、變暗、提亮滑桿，「重設」按鈕，DDC/CI 狀態。
-* 多螢幕：每台螢幕都有獨立的亮度、變暗與提亮設定；在視窗中選擇螢幕。
+* 螢幕亮度、對比度、變暗滑桿，「重設」按鈕，目前後端指示（DDC/CI、KWin 或 Backlight）。
+* 多螢幕：每台螢幕都有獨立的亮度、對比度與變暗設定；在視窗中選擇螢幕。
 * 「重新啟動 PowerDevil」按鈕 — 當亮度「卡住」或 KDE 將其重設時使用。
 * 系統匣圖示：「開啟」「重設」「結束」，標題中顯示目前數值。
 * 關閉視窗會隱藏到系統匣，程式繼續執行。
@@ -33,7 +33,8 @@
 ## 系統需求
 
 * KDE Plasma 6，**Wayland** 工作階段（X11 下圖層無法使用）；
-* `ddcutil` — 存取螢幕亮度；
+* `ddcutil` — 外接螢幕透過 DDC/CI 控制（可選：沒有它就用 KWin 和背光）；
+* `brightnessctl` — 可選，用於筆電背光；
 * `PySide6`（Qt 6 Quick）；
 * QML 模組：`kirigami`、`layer-shell-qt`、`qqc2-desktop-style`；
 * 系統匣圖示需要：`libayatana-appindicator`、`python-gobject`、`gtk3`（沒有它們程式仍可執行，只是沒有系統匣圖示）。
@@ -68,10 +69,10 @@ cd brightness-plus
 
 [Releases](https://github.com/emflekw/brightness-plus/releases) 頁面提供現成安裝包：
 
-* `Brightness_1.0.0_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.0.0_all.deb`
-* `Brightness-1.0.0-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.0.0-1.noarch.rpm`
-* `brightness-plus-1.0.0-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.0.0-1-any.pkg.tar.zst`
-* `Brightness-1.0.0.tar.gz` — 可攜式封存：`tar -xzf Brightness-1.0.0.tar.gz && cd brightness-plus-1.0.0 && ./install.sh`
+* `Brightness_1.1.0_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.1.0_all.deb`
+* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
+* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
+* `Brightness-1.1.0.tar.gz` — 可攜式封存：`tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
 
 校驗碼見 `SHA256SUMS`。
 
@@ -83,14 +84,14 @@ cd brightness-plus
 brightness-plus
 ```
 
-* **螢幕** — 在列表中選擇螢幕；每台螢幕分別保存自己的亮度、變暗與提亮設定。
-* **螢幕亮度** — 透過 DDC/CI 控制的硬體亮度。
-* **額外變暗** — 黑色圖層；比 KDE 內建滑桿能做的更暗。
-* **額外提亮** — 白色圖層；比硬體最高亮度更亮。變暗與提亮互斥。
-* **重設** — 所有螢幕：100 %，變暗與提亮 0 %。
+* **螢幕** — 在列表中選擇螢幕；每台螢幕分別保存自己的亮度、對比度與變暗設定。
+* **螢幕亮度** — 外接螢幕走 DDC/CI，筆電走 KWin 或背光。
+* **對比度** — 外接螢幕走 DDC/CI（VCP 12），筆電走軟體 ICC 曲線。啟動時讀取螢幕目前對比度並作為預設值。
+* **額外變暗** — 黑色圖層；比 KDE 內建滑桿能做的更暗，與對比度不衝突。
+* **重設** — 所有螢幕：亮度 100 %，變暗 0 %，對比度恢復為啟動時讀取的值。
 * **重新啟動 PowerDevil** — `systemctl --user restart plasma-powerdevil.service`。
 
-變暗/提亮數值不會在重新啟動後保留 — 結束後螢幕恢復正常。
+變暗數值不會在重新啟動後保留 — 結束後螢幕恢復正常。外接螢幕的對比度保存在螢幕本身，ICC 設定檔會在結束時刪除。
 
 ### 快速鍵
 
@@ -101,7 +102,7 @@ brightness-plus up 10      # 亮度 +10 %
 brightness-plus down 10    # 亮度 -10 %
 brightness-plus set 70     # 螢幕亮度 70 %
 brightness-plus dim 40     # 變暗 40 %
-brightness-plus boost 25   # 提亮 25 %
+brightness-plus contrast 70 # 對比度 70 %
 brightness-plus monitor 2  # 選擇螢幕（1..N）
 brightness-plus reset      # 全部恢復預設
 brightness-plus powerdevil # 重新啟動 PowerDevil
@@ -111,16 +112,18 @@ brightness-plus quit       # 結束
 
 ## 運作原理
 
-* **螢幕亮度** 透過 `ddcutil --display N setvcp 10 V` 寫入，並用 `getvcp 10` 驗證；失敗時重試，再退回 `kscreen-doctor`。
-* **螢幕配對**：KWin 的輸出（`kscreen-doctor -j`）依 DRM 連接器與 DDC 螢幕關聯（`card1-HDMI-A-1` → `HDMI-A-1`）。每台螢幕都有自己的 DDC 編號與獨立的變暗圖層。
-* **變暗/提亮** — 一個位於 `overlay` 層的 Wayland 全螢幕視窗，使用 `zwlr_layer_shell_v1`。啟用了 `Qt.WindowTransparentForInput`，輸入區域留空，因此不會攔截點擊。為了半透明效果，在建立視窗前呼叫 `QQuickWindow.setDefaultAlphaBuffer(True)`。
+* **亮度** 透過 `ddcutil --display N setvcp 10 V` 寫入，並用 `getvcp 10` 驗證；匯流排忙碌時最多重試三次。如果輸出不在 `ddcutil` 中（筆電、無 DDC/CI 的螢幕），不會碰 I2C：改用 `kscreenctl`/`kscreen-doctor`，再退回 `/sys/class/backlight` 或 `brightnessctl`。
+* **對比度** 對外接 DDC/CI 螢幕寫入 VCP 12 並讀取驗證。對筆電和無 DDC/CI 的螢幕，會產生帶對比度曲線的暫存 ICC 設定檔，透過 `kscreenctl … set-icc-profile`（相當於 `kscreen-doctor output.<NAME>.iccProfilePath`）套用；結束時還原原始設定檔。
+* **螢幕配對**：KWin 的輸出（`kscreenctl list-outputs --json`）依 DRM 連接器與 DDC 螢幕關聯（`card1-HDMI-A-1` → `HDMI-A-1`）。每台螢幕都有自己的 DDC 編號與獨立的變暗圖層。
+* **防抖與鎖定** — 滑桿操作有 180 毫秒防抖，所有 `ddcutil` 呼叫共用一個鎖，並在匯流排忙碌時重試（避免與 PowerDevil 衝突）。
+* **變暗** — 一個位於 `overlay` 層的 Wayland 全螢幕視窗，使用 `zwlr_layer_shell_v1`。啟用了 `Qt.WindowTransparentForInput`，輸入區域留空，因此不會攔截點擊。為了半透明效果，在建立視窗前呼叫 `QQuickWindow.setDefaultAlphaBuffer(True)`。
 * **系統匣** — 透過 `libayatana-appindicator` 的 StatusNotifierItem：Qt 內建的 `QSystemTrayIcon` 在 Wayland 的 Plasma 中不會註冊。
 
 ## 限制
 
 * 僅支援 Wayland 與 KDE Plasma 6（使用 `org.kde.layershell`）。
 * DDC/CI 的品質與可用性取決於螢幕、線材與連接埠。
-* 軟體提亮會抬高黑位，因此對比度會略微下降 — 這是此方案的物理限制。
+* 筆電上的軟體對比度是一條 ICC 曲線：只有在 KWin 套用色彩設定檔時才有效，並不會改變面板的物理背光。HDR 螢幕上的行為可能不同。
 * 多螢幕模式只在單一螢幕上測試過：第二台螢幕壞了，因此無法驗證兩台螢幕同時運作。程式碼支援多螢幕，但未經測試。 Помянем.
 
 ## 移除

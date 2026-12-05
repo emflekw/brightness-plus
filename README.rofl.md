@@ -74,10 +74,10 @@ cd brightness-plus
 
 В [релизах](https://github.com/emflekw/brightness-plus/releases) лежат готовые байты, чтоб ты не мучился с бубном:
 
-* `Brightness_1.0.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.0.0_all.deb`
-* `Brightness-1.0.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.0.0-1.noarch.rpm`
-* `brightness-plus-1.0.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.0.0-1-any.pkg.tar.zst`
-* `Brightness-1.0.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.0.0.tar.gz && cd brightness-plus-1.0.0 && ./install.sh`
+* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
+* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
+* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
+* `Brightness-1.1.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
 
 Контрольные суммы — в `SHA256SUMS`, чтобы никто не подсунул тебе левый `.deb` с духами.
 
@@ -107,7 +107,7 @@ brightness-plus up 10      # ярче на 10 %
 brightness-plus down 10    # темнее на 10 %
 brightness-plus set 70     # яркость монитора 70 %
 brightness-plus dim 40     # затемнение 40 %
-brightness-plus boost 25   # подсветка 25 %
+brightness-plus contrast 70 # контраст 70 %
 brightness-plus monitor 2  # выбрать монитор (1..N)
 brightness-plus reset      # всё по дефолту
 brightness-plus powerdevil # перезапустить PowerDevil
@@ -117,16 +117,18 @@ brightness-plus quit       # выйти
 
 ## Как это работет (псевдонаучно)
 
-* **Яркость монитора** пишется командой `ddcutil --display N setvcp 10 V` и проверяется чтением `getvcp 10`. Если дух монитора заартачился — повтор, потом запасной путь через `kscreen-doctor`, ибо упорство — наше всё.
-* **Мониторы** сопоставляются так: выходы KWin (`kscreen-doctor -j`) связываются с DDC-дисплеями по DRM-коннектору (`card1-HDMI-A-1` → `HDMI-A-1`). У каждого монитора свой номер DDC и свой слой затемнения — как у каждого пацана свой район.
-* **Затемнение/подсветка** — полноэкранное окно Wayland с `zwlr_layer_shell_v1` на слое `overlay`. Включён `Qt.WindowTransparentForInput`, регион ввода пуст, поэтому слой не перехватывает клики. Для полупрозрачности вызывается `QQuickWindow.setDefaultAlphaBuffer(True)` до создания окон — иначе магия не сработает, проверено шаманом.
+* **Яркость** пишется командой `ddcutil --display N setvcp 10 V` и проверяется чтением `getvcp 10`. Если дух монитора заартачился или шина занята — до трёх повторов. Если выхода нет в `ddcutil` (ноут, экран без DDC/CI), I2C не трогаем: идём через `kscreenctl`/`kscreen-doctor`, потом через `/sys/class/backlight` или `brightnessctl`, ибо упорство — наше всё.
+* **Контраст** у DDC/CI-монитора пишется в VCP 12 с проверкой чтением. У ноута и экрана без DDC/CI делается временный ICC-профиль с кривой контраста и ставится через `kscreenctl … set-icc-profile` (то же, что `kscreen-doctor output.<NAME>.iccProfilePath`); при выходе исходный профиль возвращается на место.
+* **Мониторы** сопоставляются так: выходы KWin (`kscreenctl list-outputs --json`) связываются с DDC-дисплеями по DRM-коннектору (`card1-HDMI-A-1` → `HDMI-A-1`). У каждого монитора свой номер DDC и свой слой затемнения — как у каждого пацана свой район.
+* **Задержки и локи** — ползунок срабатывает с debounce 180 мс, все вызовы `ddcutil` идут через один лок с повторами при занятой шине (чтобы не драться с PowerDevil).
+* **Затемнение** — полноэкранное окно Wayland с `zwlr_layer_shell_v1` на слое `overlay`. Включён `Qt.WindowTransparentForInput`, регион ввода пуст, поэтому слой не перехватывает клики. Для полупрозрачности вызывается `QQuickWindow.setDefaultAlphaBuffer(True)` до создания окон — иначе магия не сработает, проверено шаманом.
 * **Трей** — StatusNotifierItem через `libayatana-appindicator`: штатный `QSystemTrayIcon` на Wayland в Plasma не регистрируется, хоть ты тресни. Поэтому и бубен.
 
 ## Ограничения (ложка дёгтя)
 
 * Только Wayland и KDE Plasma 6 (используется `org.kde.layershell`).
 * Качество и доступность DDC/CI зависят от монитора, кабеля и порта — как урожай от погоды.
-* Программная подсветка повышает чёрный уровень, поэтому контраст немного падает — это физика, против неё не попрёшь.
+* Программный контраст на ноуте — это ICC-кривая: работает, пока KWin применяет цветовой профиль, и физическую подсветку матрицы не меняет. На HDR-экранах может вести себя иначе — духи не договаривают.
 * Мультимониторный режим проверен только на одном экране: **второй монитор умер**. Царствие ему небесное, земля пухом, пусть крутится в Вальгалле. Поэтому работу двух дисплеев одновременно проверить не удалось. Код рассчитан на несколько мониторов, но это не тестировалось — как прыжок с парашютом без парашюта.
 
 ## ЧаВо (вопросы, что задают в гараже)

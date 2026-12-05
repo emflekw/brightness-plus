@@ -81,15 +81,23 @@ Kirigami.ApplicationWindow {
                     from: 0
                     to: 100
                     stepSize: 1
-                    Component.onCompleted: value = backend.hw
-                    onMoved: backend.setHw(Math.round(value))
+                    property bool syncing: false
+
+                    function pull() {
+                        syncing = true
+                        value = backend.hw
+                        syncing = false
+                    }
+
+                    Component.onCompleted: pull()
+                    onMoved: if (!syncing) backend.setHw(Math.round(value))
                 }
 
                 Connections {
                     target: backend
                     function onHwChanged() {
                         if (!hwSlider.pressed)
-                            hwSlider.value = backend.hw
+                            hwSlider.pull()
                     }
                 }
             }
@@ -114,15 +122,23 @@ Kirigami.ApplicationWindow {
                     from: 0
                     to: 90
                     stepSize: 1
-                    Component.onCompleted: value = backend.dim
-                    onMoved: backend.setDim(Math.round(value))
+                    property bool syncing: false
+
+                    function pull() {
+                        syncing = true
+                        value = backend.dim
+                        syncing = false
+                    }
+
+                    Component.onCompleted: pull()
+                    onMoved: if (!syncing) backend.setDim(Math.round(value))
                 }
 
                 Connections {
                     target: backend
                     function onDimChanged() {
                         if (!dimSlider.pressed)
-                            dimSlider.value = backend.dim
+                            dimSlider.pull()
                     }
                 }
 
@@ -141,35 +157,43 @@ Kirigami.ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Controls.Label { text: "Доп. подсветка" }
+                    Controls.Label { text: "Контрастность" }
                     Item { Layout.fillWidth: true }
                     Controls.Label {
-                        text: backend.boost + "%"
+                        text: backend.contrast + "%"
                         font.bold: true
                     }
                 }
 
                 Controls.Slider {
-                    id: boostSlider
+                    id: contrastSlider
                     Layout.fillWidth: true
                     from: 0
-                    to: 50
+                    to: 100
                     stepSize: 1
-                    Component.onCompleted: value = backend.boost
-                    onMoved: backend.setBoost(Math.round(value))
+                    property bool syncing: false
+
+                    function pull() {
+                        syncing = true
+                        value = backend.contrast
+                        syncing = false
+                    }
+
+                    Component.onCompleted: pull()
+                    onMoved: if (!syncing) backend.setContrast(Math.round(value))
                 }
 
                 Connections {
                     target: backend
-                    function onBoostChanged() {
-                        if (!boostSlider.pressed)
-                            boostSlider.value = backend.boost
+                    function onContrastChanged() {
+                        if (!contrastSlider.pressed)
+                            contrastSlider.pull()
                     }
                 }
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: "Поднимает яркость выше максимума монитора; контраст немного снижается. Не сочетается с затемнением."
+                    text: "Внешний монитор — DDC/CI (VCP 12), ноутбук и экраны без DDC/CI — программная ICC-кривая. «Сброс» возвращает контраст, с которым монитор запускался."
                     opacity: 0.55
                     font.pointSize: 8
                     wrapMode: Text.WordWrap

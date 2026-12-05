@@ -1,13 +1,15 @@
 # Maintainer: emflekw <282206632+emflekw@users.noreply.github.com>
 pkgname=brightness-plus
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
-pkgdesc="DDC/CI brightness, dimming and boost for KDE Plasma 6 / Wayland"
+pkgdesc="Brightness, dimming and contrast for KDE Plasma 6 / Wayland"
 arch=('any')
 url="https://github.com/emflekw/brightness-plus"
 license=('MIT')
-depends=('python' 'pyside6' 'ddcutil' 'kirigami' 'layer-shell-qt' 'qqc2-desktop-style')
+depends=('python' 'pyside6' 'kirigami' 'layer-shell-qt' 'qqc2-desktop-style')
 optdepends=(
+    'ddcutil: DDC/CI brightness and contrast for external monitors'
+    'brightnessctl: backlight control for laptops'
     'libayatana-appindicator: tray icon'
     'python-gobject: tray icon'
     'gtk3: tray icon'

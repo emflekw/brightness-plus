@@ -4,30 +4,38 @@
 Яркость+ — лёгкая утилита яркости для KDE Plasma 6 Wayland.
 
   * яркость монитора напрямую через DDC/CI (ddcutil), с запасным
-    вариантом через KWin (kscreen-doctor);
+    вариантом через KWin (kscreen-doctor / kscreenctl) или подсветку
+    (/sys/class/backlight, brightnessctl);
   * дополнительное программное затемнение через wayland-слой
     (zwlr_layer_shell) — можно уйти ниже минимальной яркости монитора,
-    то есть затемнить сильнее, чем позволяет штатный ползунок KDE.
+    то есть затемнить сильнее, чем позволяет штатный ползунок KDE;
+  * контраст: DDC/CI (VCP 12) для внешних мониторов и программная
+    ICC-кривая для ноутбуков и экранов без DDC/CI.
 
 CLI (для глобальных сочетаний клавиш):
     brightness-plus show
-    brightness-plus set 40      # яркость монитора, 0..100
-    brightness-plus dim 60      # доп. затемнение, 0..90
-    brightness-plus boost 25    # доп. подсветка, 0..50
+    brightness-plus set 40        # яркость монитора, 0..100
+    brightness-plus contrast 70   # контрастность, 0..100
+    brightness-plus dim 60        # доп. затемнение, 0..90
     brightness-plus up [N] / down [N]
     brightness-plus reset
-    brightness-plus monitor 2   # выбрать монитор (1..N)
-    brightness-plus powerdevil  # перезапустить plasma-powerdevil
+    brightness-plus monitor 2     # выбрать монитор (1..N)
+    brightness-plus powerdevil    # перезапустить plasma-powerdevil
     brightness-plus quit
 """
 
+import ctypes
+import ctypes.util
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
@@ -36,12 +44,13 @@ from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtQuick import QQuickWindow
 
 APP_ID = "brightness-plus"
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QML_DIR = "/usr/lib/qt6/qml"  # системные QML-модули (Kirigami, layer-shell)
 
 MAX_DIM = 90  # % черного в программном затемнении
-MAX_BOOST = 50  # % белого в программной подсветке
+DEBOUNCE = 0.18  # секунд: пауза перед записью в DDC/CI
+DDC_RETRIES = 3
 
 _DEBUG = bool(os.environ.get("BRIGHTNESS_PLUS_DEBUG"))
 
@@ -51,19 +60,167 @@ def _log(*args) -> None:
         print("[brightness+]", *args, flush=True)
 
 
+class _CIExyY(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double), ("Y", ctypes.c_double)]
+
+
+class _CIExyYTRIPLE(ctypes.Structure):
+    _fields_ = [("Red", _CIExyY), ("Green", _CIExyY), ("Blue", _CIExyY)]
+
+
+class IccCurve:
+    """Временный ICC-профиль с кривой контраста (через liblcms2)."""
+
+    def __init__(self) -> None:
+        self._lib = None
+        self._dir = None
+        try:
+            name = ctypes.util.find_library("lcms2")
+            if not name:
+                return
+            lib = ctypes.CDLL(name)
+            lib.cmsCreateRGBProfileTHR.restype = ctypes.c_void_p
+            lib.cmsCreateRGBProfileTHR.argtypes = [
+                ctypes.c_void_p, ctypes.POINTER(_CIExyY),
+                ctypes.POINTER(_CIExyYTRIPLE), ctypes.POINTER(ctypes.c_void_p),
+            ]
+            lib.cmsBuildTabulatedToneCurve16.restype = ctypes.c_void_p
+            lib.cmsBuildTabulatedToneCurve16.argtypes = [
+                ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint16),
+            ]
+            lib.cmsWriteRawTag.restype = ctypes.c_int
+            lib.cmsWriteRawTag.argtypes = [
+                ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+            ]
+            lib.cmsSaveProfileToFile.restype = ctypes.c_int
+            lib.cmsSaveProfileToFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+            lib.cmsCloseProfile.argtypes = [ctypes.c_void_p]
+            lib.cmsFreeToneCurve.argtypes = [ctypes.c_void_p]
+            self._lib = lib
+        except Exception as exc:  # noqa: BLE001
+            _log("lcms2 недоступен:", exc)
+
+    @property
+    def available(self) -> bool:
+        return self._lib is not None
+
+    def _workdir(self) -> str:
+        if self._dir is None:
+            base = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+            path = os.path.join(base, f"brightness-plus-{os.getuid()}")
+            os.makedirs(path, mode=0o700, exist_ok=True)
+            self._dir = path
+        return self._dir
+
+    def build(self, output: str, contrast: int) -> str:
+        """Создаёт профиль под указанный контраст 0..100 и возвращает путь."""
+        if self._lib is None:
+            return ""
+        contrast = max(0, min(100, int(contrast)))
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", output) or "display"
+        path = os.path.join(self._workdir(), f"{safe}-{contrast}.icc")
+        if os.path.exists(path):
+            return path
+
+        n = 1024
+        c = contrast / 100.0
+        # 100 % — нейтральная sRGB-кривая, меньше — сжатие диапазона.
+        slope = max(0.02, c)
+        offset = (1.0 - slope) / 2.0
+        trc = []
+        vcgt = []
+        for i in range(n):
+            x = i / (n - 1)
+            # Профиль описывает более контрастный дисплей, поэтому KWin
+            # выдаёт сжатые коды — визуальный контраст падает.
+            y = ((x ** 2.2) - offset) / slope
+            trc.append(max(0, min(65535, int(round(y * 65535)))))
+            vcgt.append(max(0, min(65535, int(round((offset + slope * x) * 65535)))))
+
+        lib = self._lib
+        arr = (ctypes.c_uint16 * n)(*trc)
+        curves = (ctypes.c_void_p * 3)()
+        profile = None
+        try:
+            for i in range(3):
+                curves[i] = lib.cmsBuildTabulatedToneCurve16(None, n, arr)
+            white = _CIExyY(0.3127, 0.3290, 1.0)
+            prim = _CIExyYTRIPLE(
+                _CIExyY(0.64, 0.33, 1.0),
+                _CIExyY(0.30, 0.60, 1.0),
+                _CIExyY(0.15, 0.06, 1.0),
+            )
+            profile = lib.cmsCreateRGBProfileTHR(
+                None, ctypes.byref(white), ctypes.byref(prim), curves,
+            )
+            if not profile:
+                return ""
+
+            # Apple VCGT: прямая компрессия диапазона на уровне LUT видеокарты.
+            data = bytearray(b"vcgt" + b"\x00" * 4)
+            data += struct.pack(">III", 0x00010000, 0, 0x00010000)
+            data += struct.pack(">I", n)
+            for _ in range(3):
+                data += struct.pack(">" + "H" * n, *vcgt)
+            buf = ctypes.create_string_buffer(bytes(data))
+            lib.cmsWriteRawTag(profile, 0x76636774, buf, len(data))
+
+            if not lib.cmsSaveProfileToFile(profile, path.encode("utf-8")):
+                return ""
+            return path
+        except Exception as exc:  # noqa: BLE001
+            _log("ICC build failed:", exc)
+            return ""
+        finally:
+            for i in range(3):
+                if curves[i]:
+                    lib.cmsFreeToneCurve(curves[i])
+            if profile:
+                lib.cmsCloseProfile(profile)
+
+    def remove(self, path: str) -> None:
+        if not path:
+            return
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            pass
+
+    def cleanup(self) -> None:
+        if self._dir:
+            shutil.rmtree(self._dir, ignore_errors=True)
+            self._dir = None
+
+
 class MonitorState:
     """Состояние одного монитора."""
 
     def __init__(self, key: str, title: str, mode, display: int = 0,
-                 output: str = "", hw: int = 100) -> None:
+                 output: str = "", hw: int = 100, backend: str = "",
+                 hw_max: int = 100, contrast: int = 100,
+                 contrast_default: int = 100, contrast_max: int = 100,
+                 contrast_mode: str = "icc", color_source: str = "sRGB",
+                 color_icc: str = "", backlight_device: str = "") -> None:
         self.key = key
         self.title = title
-        self.mode = mode          # "ddc" | "kscreen" | None
+        self.mode = mode          # "ddc" | "kscreen" | "backlight" | None
         self.display = display    # номер дисплея ddcutil
         self.output = output      # имя выхода KWin / QScreen
         self.hw = hw
+        self.hw_max = max(1, hw_max or 100)
         self.dim = 0
-        self.boost = 0
+        self.contrast = contrast
+        self.contrast_default = contrast_default
+        self.contrast_max = max(1, contrast_max or 100)
+        self.contrast_mode = contrast_mode  # "ddc" | "icc" | None
+        self.backend = backend or "KWin"
+        self.color_source = color_source or "sRGB"
+        self.color_icc = color_icc or ""
+        self.backlight_device = backlight_device or ""
+        self.icc_path = ""
+        self.ddc_failures = 0
+        self.ddc_broken = False
 
 
 class Brightness(QObject):
@@ -71,7 +228,7 @@ class Brightness(QObject):
 
     hwChanged = Signal()
     dimChanged = Signal()
-    boostChanged = Signal()
+    contrastChanged = Signal()
     statusChanged = Signal()
     monitorChanged = Signal()
     monitorsChanged = Signal()
@@ -93,14 +250,20 @@ class Brightness(QObject):
         self._status = "поиск монитора…"
         self._ddc = shutil.which("ddcutil")
         self._kscreen = shutil.which("kscreen-doctor")
+        self._kscreenctl = shutil.which("kscreenctl")
+        self._brightnessctl = shutil.which("brightnessctl")
         self._tray = False
         self._allow_close = False
         self._window = None
         self._autostart = os.path.exists(self._autostart_path())
+        self._icc = IccCurve()
+        self._quitting = False
 
-        # очередь «последнее значение побеждает» по каждому монитору
-        self._pending: dict[str, int] = {}
+        # очередь «последнее значение побеждает»: (монитор, вид) -> значение
+        self._pending: dict[tuple[str, str], int] = {}
+        self._pre: dict[str, int] = {}
         self._lock = threading.Lock()
+        self._ddc_lock = threading.Lock()
         self._wake = threading.Event()
         self._touched = False
 
@@ -123,11 +286,13 @@ class Brightness(QObject):
                 return monitor
         return None
 
-    def _queue(self, key: str, value: int) -> None:
+    def _queue(self, key: str, kind: str, value: int) -> None:
         if not key:
+            # монитор ещё не найден — запомним команду до детекта
+            self._pre[kind] = value
             return
         with self._lock:
-            self._pending[key] = value
+            self._pending[(key, kind)] = value
         self._wake.set()
 
     def _autostart_path(self) -> str:
@@ -167,9 +332,9 @@ class Brightness(QObject):
         monitor = self._current()
         return monitor.dim if monitor else 0
 
-    def _get_boost(self) -> int:
+    def _get_contrast(self) -> int:
         monitor = self._current()
-        return monitor.boost if monitor else 0
+        return monitor.contrast if monitor else 100
 
     def _get_status(self) -> str:
         return self._status
@@ -195,7 +360,7 @@ class Brightness(QObject):
 
     hw = Property(int, _get_hw, notify=hwChanged)
     dim = Property(int, _get_dim, notify=dimChanged)
-    boost = Property(int, _get_boost, notify=boostChanged)
+    contrast = Property(int, _get_contrast, notify=contrastChanged)
     status = Property(str, _get_status, notify=statusChanged)
     monitor = Property(str, _get_monitor, notify=monitorChanged)
     monitors = Property(list, _get_monitors, notify=monitorsChanged)
@@ -255,7 +420,20 @@ class Brightness(QObject):
         if value != monitor.hw:
             monitor.hw = value
             self.hwChanged.emit()
-        self._queue(monitor.key, value)
+        self._queue(monitor.key, "hw", value)
+
+    @Slot(int)
+    def setContrast(self, value: int) -> None:
+        value = max(0, min(100, int(value)))
+        monitor = self._current()
+        if monitor is None:
+            return
+        self._touched = True
+        _log("setContrast", value)
+        if value != monitor.contrast:
+            monitor.contrast = value
+            self.contrastChanged.emit()
+        self._queue(monitor.key, "contrast", value)
 
     @Slot(int)
     def setDim(self, value: int) -> None:
@@ -265,27 +443,9 @@ class Brightness(QObject):
             return
         self._touched = True
         _log("setDim", value)
-        if value > 0 and monitor.boost > 0:
-            monitor.boost = 0
-            self.boostChanged.emit()
         if value != monitor.dim:
             monitor.dim = value
             self.dimChanged.emit()
-
-    @Slot(int)
-    def setBoost(self, value: int) -> None:
-        value = max(0, min(MAX_BOOST, int(value)))
-        monitor = self._current()
-        if monitor is None:
-            return
-        self._touched = True
-        _log("setBoost", value)
-        if value > 0 and monitor.dim > 0:
-            monitor.dim = 0
-            self.dimChanged.emit()
-        if value != monitor.boost:
-            monitor.boost = value
-            self.boostChanged.emit()
 
     @Slot(int)
     def selectMonitor(self, index: int) -> None:
@@ -296,7 +456,8 @@ class Brightness(QObject):
             self.monitorChanged.emit()
             self.hwChanged.emit()
             self.dimChanged.emit()
-            self.boostChanged.emit()
+            self.contrastChanged.emit()
+            self._statusSet.emit(self._backend_text())
 
     @Slot()
     def reset(self) -> None:
@@ -304,12 +465,25 @@ class Brightness(QObject):
         self._touched = True
         for monitor in self._monitors:
             monitor.dim = 0
-            monitor.boost = 0
             monitor.hw = 100
-            self._queue(monitor.key, 100)
+            monitor.contrast = monitor.contrast_default
+            self._queue(monitor.key, "hw", 100)
+            self._queue(monitor.key, "contrast", monitor.contrast_default)
         self.hwChanged.emit()
         self.dimChanged.emit()
-        self.boostChanged.emit()
+        self.contrastChanged.emit()
+
+    @Slot()
+    def cleanup(self) -> None:
+        """Возвращает цветовые профили и убирает временные ICC-файлы."""
+        if self._quitting:
+            return
+        self._quitting = True
+        self._wake.set()
+        for monitor in self._monitors:
+            if monitor.icc_path or monitor.contrast_mode == "icc":
+                self._restore_icc(monitor)
+        self._icc.cleanup()
 
     @Slot()
     def restartPowerDevil(self) -> None:
@@ -352,69 +526,203 @@ class Brightness(QObject):
         except Exception as exc:  # noqa: BLE001
             _log("probe failed", exc)
             self._statusSet.emit("нет доступа к монитору")
-        while True:
+
+        while not self._quitting:
             self._wake.wait()
             self._wake.clear()
+            if self._quitting:
+                break
+            # debounce: ползунок успевает доехать, а DDC/CI не дёргается зря
+            time.sleep(DEBOUNCE)
+            if self._quitting:
+                break
             with self._lock:
                 pending = self._pending
                 self._pending = {}
-            for key, value in pending.items():
+            for (key, kind), value in pending.items():
                 monitor = self._find(key)
                 if monitor is None:
                     continue
-                _log("apply", key, value)
-                self._apply_hw(monitor, value)
+                _log("apply", key, kind, value)
+                if kind == "hw":
+                    self._apply_hw(monitor, value)
+                elif kind == "contrast":
+                    self._apply_contrast(monitor, value)
+
+    # ---------- поиск мониторов и бэкендов ----------
+
+    @staticmethod
+    def _percent(value: int, maximum: int) -> int:
+        maximum = max(1, int(maximum or 100))
+        return max(0, min(100, int(round(int(value) * 100 / maximum))))
 
     def _probe(self) -> list:
-        """Находит мониторы: выходы KWin + сопоставление с DDC/CI."""
-        kscreen = self._kscreen_outputs()
+        """KWin-выходы + DDC/CI; для eDP и экранов без DDC — KWin/Backlight."""
+        outputs = self._kscreen_outputs()
         ddc = self._ddc_displays() if self._ddc else {}
+        backlights = self._backlight_devices()
         items = []
         seen = set()
-        for name, fallback in kscreen:
+
+        for out in outputs:
+            name = out["name"]
+            hw = int(out.get("hw", 100))
             if name in ddc:
                 number, model = ddc[name]
-                hw = self._read_ddc(number) if not self._touched else None
+                read = self._read_vcp(number, 10)
+                if read:
+                    hw = self._percent(read[0], read[1])
+                    hw_max = read[1]
+                else:
+                    hw_max = 100
+                contrast = self._read_vcp(number, 12)
+                if contrast:
+                    cval = self._percent(contrast[0], contrast[1])
+                    cdef = cval
+                    cmode = "ddc"
+                    cmax = contrast[1]
+                else:
+                    cval = cdef = 100
+                    cmode = "icc"
+                    cmax = 100
                 items.append({
                     "key": name,
                     "title": f"{model} · {name}" if model else name,
                     "mode": "ddc",
                     "display": number,
                     "output": name,
-                    "hw": hw if hw is not None else fallback,
+                    "hw": hw,
+                    "hw_max": hw_max,
+                    "backend": "DDC/CI",
+                    "contrast": cval,
+                    "contrast_default": cdef,
+                    "contrast_max": cmax,
+                    "contrast_mode": cmode,
+                    "color_source": out.get("color_source", "sRGB"),
+                    "color_icc": out.get("color_icc", ""),
+                    "backlight_device": out.get("backlight_device", ""),
                 })
             else:
+                # В ddcutil этого выхода нет — в I2C даже не стучимся.
+                if not (self._kscreenctl or self._kscreen) and backlights:
+                    mode = "backlight"
+                    backend = "Backlight"
+                    hw = backlights[0]["percent"]
+                    backlight = backlights[0]["device"]
+                else:
+                    mode = "kscreen"
+                    backend = "KWin"
+                    backlight = out.get("backlight_device", "")
                 items.append({
                     "key": name,
                     "title": name,
-                    "mode": "kscreen",
+                    "mode": mode,
                     "display": 0,
                     "output": name,
-                    "hw": fallback,
+                    "hw": hw,
+                    "hw_max": 100,
+                    "backend": backend,
+                    "contrast": 100,
+                    "contrast_default": 100,
+                    "contrast_max": 100,
+                    "contrast_mode": "icc",
+                    "color_source": out.get("color_source", "sRGB"),
+                    "color_icc": out.get("color_icc", ""),
+                    "backlight_device": backlight,
                 })
             seen.add(name)
+
         # DDC-мониторы, которых не оказалось среди выходов KWin
         for name, (number, model) in ddc.items():
             if name in seen:
                 continue
-            hw = self._read_ddc(number) if not self._touched else None
+            read = self._read_vcp(number, 10)
+            hw = self._percent(read[0], read[1]) if read else 100
+            hw_max = read[1] if read else 100
+            contrast = self._read_vcp(number, 12)
+            if contrast:
+                cval = self._percent(contrast[0], contrast[1])
+                cdef, cmode, cmax = cval, "ddc", contrast[1]
+            else:
+                cval = cdef = 100
+                cmode, cmax = "icc", 100
             items.append({
                 "key": name,
                 "title": model or name,
                 "mode": "ddc",
                 "display": number,
                 "output": "",
-                "hw": hw if hw is not None else 100,
+                "hw": hw,
+                "hw_max": hw_max,
+                "backend": "DDC/CI",
+                "contrast": cval,
+                "contrast_default": cdef,
+                "contrast_max": cmax,
+                "contrast_mode": cmode,
+                "color_source": "sRGB",
+                "color_icc": "",
+                "backlight_device": "",
+            })
+
+        # Совсем без KWin: хотя бы внутренняя подсветка
+        if not items and backlights:
+            backlight = backlights[0]
+            items.append({
+                "key": "backlight",
+                "title": "Встроенный экран",
+                "mode": "backlight",
+                "display": 0,
+                "output": "",
+                "hw": backlight["percent"],
+                "hw_max": 100,
+                "backend": "Backlight",
+                "contrast": 100,
+                "contrast_default": 100,
+                "contrast_max": 100,
+                "contrast_mode": "icc",
+                "color_source": "sRGB",
+                "color_icc": "",
+                "backlight_device": backlight["device"],
             })
         return items
 
     def _kscreen_outputs(self) -> list:
+        """Список выходов KWin с яркостью и исходным цветовым профилем."""
+        if self._kscreenctl:
+            r = self._run([self._kscreenctl, "list-outputs", "--json"], timeout=10)
+            if r and r.returncode == 0:
+                try:
+                    data = json.loads(r.stdout)
+                except Exception:
+                    data = []
+                result = []
+                for out in data or []:
+                    if not (out.get("enabled") and out.get("connected")):
+                        continue
+                    name = out.get("name", "")
+                    if not name:
+                        continue
+                    try:
+                        value = int(round(float(out.get("brightness", 1.0)) * 100))
+                    except Exception:
+                        value = 100
+                    result.append({
+                        "name": name,
+                        "hw": max(0, min(100, value)),
+                        "color_source": out.get("colorProfileSource", "sRGB"),
+                        "color_icc": out.get("iccProfilePath", "") or "",
+                        "backlight_device": "",
+                    })
+                if result:
+                    return result
+
         if not self._kscreen:
             return []
+        r = self._run([self._kscreen, "-j"], timeout=10)
+        if not r or r.returncode != 0:
+            return []
         try:
-            data = json.loads(subprocess.run(
-                [self._kscreen, "-j"], capture_output=True, text=True, timeout=10,
-            ).stdout)
+            data = json.loads(r.stdout)
         except Exception:
             return []
         result = []
@@ -428,18 +736,42 @@ class Brightness(QObject):
                 value = int(round(float(out.get("brightness", 1.0)) * 100))
             except Exception:
                 value = 100
-            result.append((name, max(0, min(100, value))))
+            result.append({
+                "name": name,
+                "hw": max(0, min(100, value)),
+                # kscreen-doctor -j не сообщает источник профиля
+                "color_source": "",
+                "color_icc": out.get("iccProfilePath", "") or "",
+                "backlight_device": "",
+            })
+        return result
+
+    def _backlight_devices(self) -> list:
+        base = "/sys/class/backlight"
+        try:
+            names = sorted(os.listdir(base))
+        except OSError:
+            return []
+        result = []
+        for name in names:
+            try:
+                with open(os.path.join(base, name, "brightness"), encoding="ascii") as fh:
+                    current = int(fh.read().strip())
+                with open(os.path.join(base, name, "max_brightness"), encoding="ascii") as fh:
+                    maximum = int(fh.read().strip())
+            except (OSError, ValueError):
+                continue
+            if maximum <= 0:
+                continue
+            result.append({
+                "device": name,
+                "percent": max(0, min(100, int(round(current * 100 / maximum)))),
+            })
         return result
 
     def _ddc_displays(self) -> dict:
-        try:
-            r = subprocess.run(
-                [self._ddc, "--brief", "detect"],
-                capture_output=True, text=True, timeout=25,
-            )
-        except Exception:
-            return {}
-        if r.returncode != 0:
+        r = self._ddc_run(["--brief", "detect"], timeout=25)
+        if not r or r.returncode != 0:
             return {}
         result = {}
         for block in re.split(r"(?m)^Display\s+", r.stdout)[1:]:
@@ -461,70 +793,254 @@ class Brightness(QObject):
             result[name] = (int(number.group(1)), title)
         return result
 
-    def _read_ddc(self, display: int):
+    def _run(self, cmd: list, timeout: int = 10):
         try:
-            r = subprocess.run(
-                [self._ddc, "--display", str(display), "--brief", "getvcp", "10"],
-                capture_output=True, text=True, timeout=15,
+            return subprocess.run(
+                cmd, capture_output=True, text=True, timeout=timeout,
             )
-            m = re.search(r"VCP 10 C (\d+) (\d+)", r.stdout)
-            if m:
-                return int(m.group(1))
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            _log("run failed", cmd, exc)
+            return None
+
+    def _ddc_run(self, args: list, timeout: int = 15):
+        """Все вызовы ddcutil — под одним локом, с ретраями при занятой шине."""
+        if not self._ddc:
+            return None
+        last = None
+        for attempt in range(DDC_RETRIES):
+            try:
+                with self._ddc_lock:
+                    r = subprocess.run(
+                        [self._ddc, *args],
+                        capture_output=True, text=True, timeout=timeout,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+                if attempt < DDC_RETRIES - 1:
+                    time.sleep(0.2 * (attempt + 1))
+                    continue
+                break
+            if r.returncode == 0:
+                return r
+            text = f"{r.stdout}\n{r.stderr}".lower()
+            busy = any(key in text for key in (
+                "busy", "i2c", "lock", "eagain", "resource temporarily",
+                "temporarily unavailable", "timeout", "retry",
+            ))
+            if busy and attempt < DDC_RETRIES - 1:
+                time.sleep(0.25 * (attempt + 1))
+                continue
+            return r
+        _log("ddc failed", args, last)
         return None
 
-    def _ddc_write(self, display: int, value: int) -> bool:
-        """setvcp + контроль чтением; при сбое одна повторная попытка."""
+    def _read_vcp(self, display: int, code: int):
+        r = self._ddc_run([
+            "--display", str(display), "--brief", "getvcp", str(code),
+        ])
+        if not r or r.returncode != 0:
+            return None
+        m = re.search(rf"VCP\s+{code}\s+C\s+(\d+)\s+(\d+)", r.stdout)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+        return None
+
+    def _ddc_write(self, display: int, code: int, percent: int, maximum: int) -> bool:
+        maximum = max(1, int(maximum or 100))
+        raw = max(0, min(maximum, int(round(percent * maximum / 100))))
         for _ in range(2):
-            try:
-                r = subprocess.run(
-                    [self._ddc, "--display", str(display),
-                     "--sleep-multiplier", "0.5", "setvcp", "10", str(value)],
-                    capture_output=True, text=True, timeout=15,
-                )
-                if r.returncode != 0:
-                    continue
-                g = subprocess.run(
-                    [self._ddc, "--display", str(display), "--brief", "getvcp", "10"],
-                    capture_output=True, text=True, timeout=15,
-                )
-                m = re.search(r"VCP 10 C (\d+) (\d+)", g.stdout)
-                if m and int(m.group(1)) == value:
-                    return True
-            except Exception:
-                pass
+            r = self._ddc_run([
+                "--display", str(display), "--sleep-multiplier", "0.5",
+                "setvcp", str(code), str(raw),
+            ])
+            if not r or r.returncode != 0:
+                continue
+            got = self._read_vcp(display, code)
+            if got and abs(got[0] - raw) <= 1:
+                return True
+            time.sleep(0.1)
         return False
 
     def _apply_hw(self, monitor: MonitorState, value: int) -> None:
-        if monitor.mode == "ddc":
-            if self._ddc_write(monitor.display, value):
+        if monitor.mode == "ddc" and self._ddc and not monitor.ddc_broken:
+            if self._ddc_write(monitor.display, 10, value, monitor.hw_max):
                 return
-            # DDC не сработал — пробуем через KWin
-            if self._kscreen and monitor.output:
-                self._apply_kscreen(monitor.output, value)
-            else:
-                self._applyFailed.emit("ошибка записи DDC")
+            monitor.ddc_failures += 1
+            if monitor.ddc_failures >= 2:
+                monitor.ddc_broken = True
+                _log("DDC/CI недоступен, переключаюсь на KWin/Backlight", monitor.key)
+
+        if self._apply_kscreen_brightness(monitor, value):
+            monitor.backend = "KWin"
+            self._emit_backend(monitor)
+            return
+        if self._apply_backlight(monitor, value):
+            monitor.backend = "Backlight"
+            monitor.mode = "backlight"
+            self._emit_backend(monitor)
+            return
+        self._applyFailed.emit("не удалось изменить яркость")
+
+    def _apply_kscreen_brightness(self, monitor: MonitorState, value: int) -> bool:
+        if not monitor.output:
+            return False
+        if self._kscreenctl:
+            r = self._run([
+                self._kscreenctl, monitor.output, "set-brightness", f"{value}%",
+            ])
+            if r and r.returncode == 0:
+                return True
+        if self._kscreen:
+            r = self._run([
+                self._kscreen, f"output.{monitor.output}.brightness.{value}",
+            ])
+            if r and r.returncode == 0:
+                return True
+        return False
+
+    def _apply_backlight(self, monitor: MonitorState, value: int) -> bool:
+        devices = self._backlight_devices()
+        dev = monitor.backlight_device
+        if not dev and devices:
+            dev = devices[0]["device"]
+        if not dev:
+            return False
+        if self._brightnessctl:
+            cmd = [self._brightnessctl]
+            if dev:
+                cmd += ["-d", dev]
+            cmd += ["set", f"{value}%"]
+            r = self._run(cmd)
+            if r and r.returncode == 0:
+                monitor.backlight_device = dev
+                return True
+        path = os.path.join("/sys/class/backlight", dev)
+        try:
+            with open(os.path.join(path, "max_brightness"), encoding="ascii") as fh:
+                maximum = int(fh.read().strip())
+            raw = max(0, min(maximum, int(round(value * maximum / 100))))
+            with open(os.path.join(path, "brightness"), "w", encoding="ascii") as fh:
+                fh.write(str(raw))
+            monitor.backlight_device = dev
+            return True
+        except (OSError, ValueError) as exc:
+            _log("backlight write failed", dev, exc)
+            return False
+
+    def _apply_contrast(self, monitor: MonitorState, value: int) -> None:
+        if monitor.contrast_mode == "ddc" and self._ddc and not monitor.ddc_broken:
+            if self._ddc_write(monitor.display, 12, value, monitor.contrast_max):
+                self._emit_backend(monitor)
+                return
+            monitor.contrast_mode = "icc"
+            monitor.ddc_failures += 1
+            self._applyFailed.emit("DDC/CI: контраст недоступен, включаю ICC")
+
+        if not monitor.output:
+            self._applyFailed.emit("контраст недоступен")
+            return
+        if not self._icc.available:
+            self._applyFailed.emit("ICC-профиль недоступен (нет liblcms2)")
+            return
+        if value >= 100:
+            self._restore_icc(monitor)
+            self._emit_backend(monitor)
             return
 
-        if monitor.mode == "kscreen":
-            self._apply_kscreen(monitor.output, value)
+        path = self._icc.build(monitor.output, value)
+        if not path:
+            self._applyFailed.emit("не удалось создать ICC-профиль")
+            return
+        if self._kscreen_set_icc(monitor.output, path):
+            old = monitor.icc_path
+            monitor.icc_path = path
+            if old and old != path:
+                self._icc.remove(old)
+            self._emit_backend(monitor)
         else:
-            self._applyFailed.emit("монитор не найден")
+            self._icc.remove(path)
+            self._applyFailed.emit("не удалось применить ICC-профиль")
 
-    def _apply_kscreen(self, output: str, value: int) -> None:
-        try:
-            r = subprocess.run(
-                [self._kscreen, f"output.{output}.brightness.{value}"],
-                capture_output=True, text=True, timeout=10,
-            )
-            if r.returncode != 0:
-                self._applyFailed.emit("ошибка KWin")
-        except Exception:
-            self._applyFailed.emit("ошибка KWin")
+    def _kscreen_set_icc(self, output: str, path: str) -> bool:
+        if not path:
+            return False
+        if self._kscreenctl:
+            r1 = self._run([self._kscreenctl, output, "set-icc-profile", path])
+            r2 = self._run([
+                self._kscreenctl, output, "set-color-profile-source", "ICC",
+            ])
+            if r1 and r1.returncode == 0 and r2 and r2.returncode == 0:
+                return True
+        if self._kscreen:
+            for prop in ("iccprofile", "iccProfilePath"):
+                r1 = self._run([
+                    self._kscreen, f'output.{output}.{prop}."{path}"',
+                ])
+                if not r1 or r1.returncode != 0:
+                    continue
+                r2 = self._run([
+                    self._kscreen, f"output.{output}.colorProfileSource.ICC",
+                ])
+                if r2 and r2.returncode == 0:
+                    return True
+        return False
 
-    def overlay_opacity(self, screen_name: str) -> tuple:
-        """(затемнение, подсветка) экрана в долях 0..1."""
+    def _kscreen_source(self, output: str, source: str) -> bool:
+        source = source or "sRGB"
+        if self._kscreenctl:
+            r = self._run([
+                self._kscreenctl, output, "set-color-profile-source", source,
+            ])
+            if r and r.returncode == 0:
+                return True
+        if self._kscreen:
+            r = self._run([
+                self._kscreen, f"output.{output}.colorProfileSource.{source}",
+            ])
+            if r and r.returncode == 0:
+                return True
+        return False
+
+    def _restore_icc(self, monitor: MonitorState) -> None:
+        if not monitor.output:
+            return
+        if monitor.color_source == "ICC" and monitor.color_icc:
+            self._kscreen_set_icc(monitor.output, monitor.color_icc)
+        else:
+            if monitor.color_source:
+                self._kscreen_source(monitor.output, monitor.color_source)
+            # убираем ссылку на наш временный профиль, чтобы не остался битый путь
+            if self._kscreenctl:
+                self._run([self._kscreenctl, monitor.output, "set-icc-profile", ""])
+            elif self._kscreen:
+                self._run([
+                    self._kscreen,
+                    f'output.{monitor.output}.iccprofile.""',
+                ])
+        if monitor.icc_path:
+            self._icc.remove(monitor.icc_path)
+            monitor.icc_path = ""
+
+    def _backend_text(self) -> str:
+        monitor = self._current()
+        if monitor is None:
+            return "поиск монитора…"
+        if monitor.mode == "ddc":
+            text = "DDC/CI" if monitor.contrast_mode == "ddc" else "DDC/CI + ICC"
+        elif monitor.mode == "backlight":
+            text = "Backlight"
+        else:
+            text = "KWin"
+        if len(self._monitors) > 1:
+            text += f" · {len(self._monitors)} мон."
+        return text
+
+    def _emit_backend(self, monitor: MonitorState) -> None:
+        if self._current() is monitor:
+            self._statusSet.emit(self._backend_text())
+
+    def overlay_opacity(self, screen_name: str) -> float:
+        """Затемнение экрана в долях 0..1."""
         monitor = None
         for item in self._monitors:
             if item.output == screen_name:
@@ -533,10 +1049,8 @@ class Brightness(QObject):
         if monitor is None and len(self._monitors) == 1:
             monitor = self._monitors[0]
         if monitor is None:
-            return (0.0, 0.0)
-        return (monitor.dim / 100.0, monitor.boost / 100.0)
-
-    # ---------- слоты, вызываемые из фонового потока (через queued signal) ----------
+            return 0.0
+        return monitor.dim / 100.0
 
     def _on_detected(self, items: list) -> None:
         if not items:
@@ -551,18 +1065,30 @@ class Brightness(QObject):
                 int(item.get("display", 0)),
                 str(item.get("output", "")),
                 int(item.get("hw", 100)),
+                str(item.get("backend", "")),
+                int(item.get("hw_max", 100)),
+                int(item.get("contrast", 100)),
+                int(item.get("contrast_default", 100)),
+                int(item.get("contrast_max", 100)),
+                str(item.get("contrast_mode", "icc")),
+                str(item.get("color_source", "sRGB")),
+                str(item.get("color_icc", "")),
+                str(item.get("backlight_device", "")),
             )
             for item in items
         ]
 
-        placeholder = None
-        if self._monitors and self._monitors[0].mode is None:
-            placeholder = self._monitors[0]
-        if placeholder is not None and self._touched:
-            new[0].hw = placeholder.hw
-            new[0].dim = placeholder.dim
-            new[0].boost = placeholder.boost
-            self._queue(new[0].key, new[0].hw)
+        old = self._monitors[0] if self._monitors else None
+        if old is not None and old.mode is None and self._touched:
+            new[0].dim = old.dim
+        # команды, отданные до определения монитора (CLI при старте)
+        for kind, value in self._pre.items():
+            if kind == "hw":
+                new[0].hw = value
+            elif kind == "contrast":
+                new[0].contrast = value
+            self._queue(new[0].key, kind, value)
+        self._pre.clear()
 
         self._monitors = new
         self._index = 0
@@ -571,18 +1097,8 @@ class Brightness(QObject):
         self.monitorChanged.emit()
         self.hwChanged.emit()
         self.dimChanged.emit()
-        self.boostChanged.emit()
-
-        modes = {monitor.mode for monitor in new}
-        if modes == {"ddc"}:
-            text = "DDC/CI"
-        elif "ddc" in modes:
-            text = "DDC/CI + KWin"
-        else:
-            text = "KWin"
-        if len(new) > 1:
-            text += f" · {len(new)} мон."
-        self._statusSet.emit(text)
+        self.contrastChanged.emit()
+        self._statusSet.emit(self._backend_text())
 
     def _on_status(self, text: str) -> None:
         if text != self._status:
@@ -591,6 +1107,8 @@ class Brightness(QObject):
 
     def _on_apply_failed(self, text: str) -> None:
         self._on_status(text)
+        # через несколько секунд возвращаем в статус активный бэкенд
+        QTimer.singleShot(4000, lambda: self._statusSet.emit(self._backend_text()))
 
 
 class AyatanaTray:
@@ -712,10 +1230,9 @@ def main() -> int:
 
     def update_overlays() -> None:
         for screen_name, item in overlays:
-            dim, boost = backend.overlay_opacity(screen_name)
+            dim = backend.overlay_opacity(screen_name)
             item.setProperty("dimOpacity", dim)
-            item.setProperty("boostOpacity", boost)
-            item.setVisible(dim > 0 or boost > 0)
+            item.setVisible(dim > 0)
 
     def rebuild_overlays() -> None:
         for _, old in overlays:
@@ -740,7 +1257,6 @@ def main() -> int:
 
     rebuild_overlays()
     backend.dimChanged.connect(update_overlays)
-    backend.boostChanged.connect(update_overlays)
     backend.monitorsChanged.connect(update_overlays)
     app.screenAdded.connect(lambda _s: QTimer.singleShot(0, rebuild_overlays))
     app.screenRemoved.connect(lambda _s: QTimer.singleShot(0, rebuild_overlays))
@@ -772,13 +1288,13 @@ def main() -> int:
             prefix = f"Яркость+ · {name} · " if name else "Яркость+ · "
             tray.set_text(
                 prefix
-                + f"{backend.hw}% · затемнение {backend.dim}%"
-                + f" · подсветка {backend.boost}%"
+                + f"{backend.hw}% · контраст {backend.contrast}%"
+                + f" · затемнение {backend.dim}%"
             )
 
         backend.hwChanged.connect(update_tray)
         backend.dimChanged.connect(update_tray)
-        backend.boostChanged.connect(update_tray)
+        backend.contrastChanged.connect(update_tray)
         backend.monitorChanged.connect(update_tray)
         backend.monitorsChanged.connect(update_tray)
         update_tray()
@@ -796,10 +1312,10 @@ def main() -> int:
                 show_window()
             elif name == "set" and len(parts) > 1:
                 backend.setHw(int(float(parts[1])))
+            elif name == "contrast" and len(parts) > 1:
+                backend.setContrast(int(float(parts[1])))
             elif name == "dim" and len(parts) > 1:
                 backend.setDim(int(float(parts[1])))
-            elif name == "boost" and len(parts) > 1:
-                backend.setBoost(int(float(parts[1])))
             elif name in ("up", "down", "brighter", "darker"):
                 step = int(parts[1]) if len(parts) > 1 else 5
                 delta = step if name in ("up", "brighter") else -step
@@ -842,7 +1358,7 @@ def main() -> int:
 
     # ---------- стартовое состояние ----------
     auto_hide = bool(command) and command.split()[0].lower() in (
-        "set", "dim", "boost", "up", "down", "brighter", "darker", "reset",
+        "set", "contrast", "dim", "up", "down", "brighter", "darker", "reset",
         "monitor", "powerdevil", "kick", "hide", "quit", "autostart",
     )
     if not auto_hide:
@@ -850,6 +1366,7 @@ def main() -> int:
     if command:
         execute(command)
 
+    app.aboutToQuit.connect(backend.cleanup)
     return app.exec()
 
 
