@@ -1263,7 +1263,9 @@ def main() -> int:
 
     # ---------- окно ----------
     def show_window() -> None:
-        window.show()
+        # show() не снимает минимизацию на Wayland — принудительно возвращаем окно
+        window.showNormal()
+        window.raise_()
         window.requestActivate()
 
     def quit_app() -> None:
