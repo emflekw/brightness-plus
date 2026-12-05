@@ -1,6 +1,6 @@
 # Brightness+ (Яркость+)
 
-[English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Deutsch** · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.md)
+[English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Deutsch** · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.md) · [🤡 Рофлянский](README.rofl.md)
 
 > Aus Spaß gebaut und mit **DeepSeek V4.1 Flash** vibe-coded. Bitte nicht zu ernst nehmen 🙂
 

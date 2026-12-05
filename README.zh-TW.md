@@ -1,6 +1,6 @@
 # 亮度+（Brightness+）
 
-[English](README.en.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.md)
+[English](README.en.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.md) · [🤡 Рофлянский](README.rofl.md)
 
 > 純屬娛樂，由 **DeepSeek V4.1 Flash** 氛圍編程（vibe-coded）而成。別太當真 🙂
 
