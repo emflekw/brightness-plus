@@ -109,7 +109,7 @@ brightness-plus quit       # beenden
 * Nur Wayland und KDE Plasma 6 (verwendet `org.kde.layershell`).
 * Qualität und Verfügbarkeit von DDC/CI hängen von Monitor, Kabel und Anschluss ab.
 * Die softwarebasierte Aufhellung hebt den Schwarzwert an, daher sinkt der Kontrast etwas — eine physikalische Grenze dieses Ansatzes.
-* Der Mehrmonitor-Modus wurde nur auf einem Bildschirm getestet: Der zweite Monitor ist gestorben, daher konnte der Betrieb mit zwei Bildschirmen gleichzeitig nicht geprüft werden. Der Code unterstützt mehrere Monitore, wurde aber nicht getestet.
+* Der Mehrmonitor-Modus wurde nur auf einem Bildschirm getestet: Der zweite Monitor ist gestorben, daher konnte der Betrieb mit zwei Bildschirmen gleichzeitig nicht geprüft werden. Der Code unterstützt mehrere Monitore, wurde aber nicht getestet. Помянем.
 
 ## Deinstallation
 

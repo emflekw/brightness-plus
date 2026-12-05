@@ -109,7 +109,7 @@ brightness-plus quit       # quit
 * Wayland and KDE Plasma 6 only (uses `org.kde.layershell`).
 * DDC/CI quality and availability depend on the monitor, cable, and port.
 * The software boost raises the black level, so contrast drops slightly — a physical limitation of this approach.
-* Multi-monitor mode was tested on a single screen only: the second monitor died, so running two displays at once could not be verified. The code supports multiple monitors, but this was not tested.
+* Multi-monitor mode was tested on a single screen only: the second monitor died, so running two displays at once could not be verified. The code supports multiple monitors, but this was not tested. Помянем.
 
 ## Uninstallation
 

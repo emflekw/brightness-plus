@@ -109,7 +109,7 @@ brightness-plus quit       # sair
 * Apenas Wayland e KDE Plasma 6 (usa `org.kde.layershell`).
 * A qualidade e a disponibilidade do DDC/CI dependem do monitor, do cabo e da porta.
 * O clareamento por software eleva o nível de preto, então o contraste cai um pouco — é uma limitação física dessa abordagem.
-* O modo multimonitor foi testado apenas em uma tela: o segundo monitor morreu, então não foi possível verificar duas telas ao mesmo tempo. O código suporta vários monitores, mas isso não foi testado.
+* O modo multimonitor foi testado apenas em uma tela: o segundo monitor morreu, então não foi possível verificar duas telas ao mesmo tempo. O código suporta vários monitores, mas isso não foi testado. Помянем.
 
 ## Desinstalação
 

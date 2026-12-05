@@ -109,7 +109,7 @@ brightness-plus quit       # quitter
 * Uniquement Wayland et KDE Plasma 6 (utilise `org.kde.layershell`).
 * La qualité et la disponibilité du DDC/CI dépendent du moniteur, du câble et du port.
 * L'éclaircissement logiciel relève le niveau de noir, le contraste baisse donc légèrement — c'est une limite physique de cette approche.
-* Le mode multi-écrans n'a été testé que sur un seul écran : le deuxième moniteur est mort, donc le fonctionnement de deux écrans en même temps n'a pas pu être vérifié. Le code prend en charge plusieurs moniteurs, mais cela n'a pas été testé.
+* Le mode multi-écrans n'a été testé que sur un seul écran : le deuxième moniteur est mort, donc le fonctionnement de deux écrans en même temps n'a pas pu être vérifié. Le code prend en charge plusieurs moniteurs, mais cela n'a pas été testé. Помянем.
 
 ## Désinstallation
 
