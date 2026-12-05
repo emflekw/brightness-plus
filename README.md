@@ -64,6 +64,17 @@ cd brightness-plus
 `~/.local/bin/brightness-plus` и пункт «Яркость+» в меню приложений.
 Убедитесь, что `~/.local/bin` есть в `PATH`.
 
+## Готовые пакеты
+
+В [релизах](https://github.com/emflekw/brightness-plus/releases) лежат готовые сборки:
+
+* `Brightness_1.0.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.0.0_all.deb`
+* `Brightness-1.0.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.0.0-1.noarch.rpm`
+* `brightness-plus-1.0.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.0.0-1-any.pkg.tar.zst`
+* `Brightness-1.0.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.0.0.tar.gz && cd brightness-plus-1.0.0 && ./install.sh`
+
+Контрольные суммы — в `SHA256SUMS`.
+
 ## Использование
 
 Откройте «Яркость+» из меню приложений или запустите:

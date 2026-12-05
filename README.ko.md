@@ -64,6 +64,17 @@ cd brightness-plus
 `~/.local/bin/brightness-plus` 명령을 만들며, 애플리케이션 메뉴에
 «Яркость+» 항목을 추가합니다. `~/.local/bin`이 `PATH`에 있는지 확인하세요.
 
+## 배포 패키지
+
+[릴리스](https://github.com/emflekw/brightness-plus/releases)에 미리 빌드된 패키지가 있습니다:
+
+* `Brightness_1.0.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.0.0_all.deb`
+* `Brightness-1.0.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.0.0-1.noarch.rpm`
+* `brightness-plus-1.0.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.0.0-1-any.pkg.tar.zst`
+* `Brightness-1.0.0.tar.gz` — 포터블 아카이브: `tar -xzf Brightness-1.0.0.tar.gz && cd brightness-plus-1.0.0 && ./install.sh`
+
+체크섬은 `SHA256SUMS`에 있습니다.
+
 ## 사용법
 
 애플리케이션 메뉴에서 «Яркость+»를 열거나 다음을 실행하세요:

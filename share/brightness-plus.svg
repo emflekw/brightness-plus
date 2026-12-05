@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe066"/>
+      <stop offset="1" stop-color="#ff9f1a"/>
+    </linearGradient>
+    <linearGradient id="half" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a4d52"/>
+      <stop offset="1" stop-color="#232529"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#ffc043" stroke-width="7" stroke-linecap="round">
+    <path d="M64 8v14"/>
+    <path d="M64 106v14"/>
+    <path d="M8 64h14"/>
+    <path d="M106 64h14"/>
+    <path d="M24.4 24.4l9.9 9.9"/>
+    <path d="M93.7 93.7l9.9 9.9"/>
+    <path d="M103.6 24.4l-9.9 9.9"/>
+    <path d="M34.3 93.7l-9.9 9.9"/>
+  </g>
+  <circle cx="64" cy="64" r="28" fill="url(#sun)"/>
+  <path d="M64 36a28 28 0 0 1 0 56z" fill="url(#half)"/>
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#ffb300" stroke-width="3"/>
+  <circle cx="64" cy="64" r="9" fill="#fff7db" opacity="0.9"/>
+</svg>

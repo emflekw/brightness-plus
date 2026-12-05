@@ -1,0 +1,39 @@
+# Maintainer: emflekw <282206632+emflekw@users.noreply.github.com>
+pkgname=brightness-plus
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="DDC/CI brightness, dimming and boost for KDE Plasma 6 / Wayland"
+arch=('any')
+url="https://github.com/emflekw/brightness-plus"
+license=('MIT')
+depends=('python' 'pyside6' 'ddcutil' 'kirigami' 'layer-shell-qt' 'qqc2-desktop-style')
+optdepends=(
+    'libayatana-appindicator: tray icon'
+    'python-gobject: tray icon'
+    'gtk3: tray icon'
+)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+
+    install -Dm644 brightness_plus.py "$pkgdir/usr/share/brightness-plus/brightness_plus.py"
+    install -Dm644 Main.qml "$pkgdir/usr/share/brightness-plus/Main.qml"
+    install -Dm644 Overlay.qml "$pkgdir/usr/share/brightness-plus/Overlay.qml"
+
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/brightness-plus" <<'EOF'
+#!/bin/sh
+exec python3 /usr/share/brightness-plus/brightness_plus.py "$@"
+EOF
+
+    install -Dm644 share/brightness-plus.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/brightness-plus.svg"
+
+    sed 's|@BIN@|/usr/bin/brightness-plus|g' \
+        share/brightness-plus.desktop.in \
+        > "$pkgdir/usr/share/applications/brightness-plus.desktop"
+    chmod 0644 "$pkgdir/usr/share/applications/brightness-plus.desktop"
+
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

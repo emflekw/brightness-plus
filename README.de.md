@@ -64,6 +64,17 @@ Das Skript kopiert die Dateien nach `~/.local/share/brightness-plus`, erstellt
 den Befehl `~/.local/bin/brightness-plus` und fügt einen Eintrag «Яркость+»
 im Anwendungsmenü hinzu. `~/.local/bin` muss im `PATH` liegen.
 
+## Fertige Pakete
+
+In den [Releases](https://github.com/emflekw/brightness-plus/releases) liegen fertige Pakete:
+
+* `Brightness_1.0.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.0.0_all.deb`
+* `Brightness-1.0.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.0.0-1.noarch.rpm`
+* `brightness-plus-1.0.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.0.0-1-any.pkg.tar.zst`
+* `Brightness-1.0.0.tar.gz` — portables Archiv: `tar -xzf Brightness-1.0.0.tar.gz && cd brightness-plus-1.0.0 && ./install.sh`
+
+Prüfsummen stehen in `SHA256SUMS`.
+
 ## Benutzung
 
 «Яркость+» im Anwendungsmenü öffnen oder starten:

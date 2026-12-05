@@ -36,6 +36,7 @@ from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtQuick import QQuickWindow
 
 APP_ID = "brightness-plus"
+__version__ = "1.0.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QML_DIR = "/usr/lib/qt6/qml"  # системные QML-модули (Kirigami, layer-shell)
 
@@ -150,7 +151,7 @@ class Brightness(QObject):
             "Name=Яркость+\n"
             "Comment=Яркость+ — автозапуск при входе в систему\n"
             f'Exec="{command}" autostart\n'
-            "Icon=brightness-high\n"
+            "Icon=brightness-plus\n"
             "Terminal=false\n"
             "Categories=System;\n"
             "X-GNOME-Autostart-enabled=true\n"
@@ -608,7 +609,7 @@ class AyatanaTray:
 
         self._indicator = AyatanaAppIndicator3.Indicator.new(
             APP_ID,
-            "brightness-high",
+            "brightness-plus",
             AyatanaAppIndicator3.IndicatorCategory.APPLICATION_STATUS,
         )
         self._indicator.set_status(AyatanaAppIndicator3.IndicatorStatus.ACTIVE)
@@ -656,6 +657,10 @@ class AyatanaTray:
 
 
 def main() -> int:
+    if len(sys.argv) == 2 and sys.argv[1] in ("--version", "-V", "version"):
+        print(f"brightness-plus {__version__}")
+        return 0
+
     QQuickWindow.setDefaultAlphaBuffer(True)
     QGuiApplication.setDesktopFileName(APP_ID)
 
@@ -695,7 +700,9 @@ def main() -> int:
 
     window = engine.rootObjects()[0]
     backend.attachWindow(window)
-    icon = QIcon.fromTheme("brightness-high")
+    icon = QIcon.fromTheme("brightness-plus")
+    if icon.isNull():
+        icon = QIcon.fromTheme("brightness-high")
     if not icon.isNull():
         window.setIcon(icon)
 

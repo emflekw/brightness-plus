@@ -26,7 +26,7 @@ Kirigami.ApplicationWindow {
                 spacing: Kirigami.Units.largeSpacing
 
                 Kirigami.Icon {
-                    source: "brightness-high"
+                    source: "brightness-plus"
                     Layout.preferredWidth: 42
                     Layout.preferredHeight: 42
                 }

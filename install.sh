@@ -7,12 +7,14 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 PREFIX="$DATA/brightness-plus"
 BIN="$HOME/.local/bin"
 APPS="$DATA/applications"
+ICONS="$DATA/icons/hicolor/scalable/apps"
 
-mkdir -p "$PREFIX" "$BIN" "$APPS"
+mkdir -p "$PREFIX" "$BIN" "$APPS" "$ICONS"
 
 install -m 0644 "$SRC/brightness_plus.py" "$PREFIX/brightness_plus.py"
 install -m 0644 "$SRC/Main.qml" "$PREFIX/Main.qml"
 install -m 0644 "$SRC/Overlay.qml" "$PREFIX/Overlay.qml"
+install -m 0644 "$SRC/share/brightness-plus.svg" "$ICONS/brightness-plus.svg"
 
 cat > "$BIN/brightness-plus" <<EOF
 #!/bin/sh
@@ -25,6 +27,9 @@ sed "s|@BIN@|$BIN/brightness-plus|g" \
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate "$APPS/brightness-plus.desktop" || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f "$DATA/icons/hicolor" 2>/dev/null || true
 fi
 if command -v kbuildsycoca6 >/dev/null 2>&1; then
     kbuildsycoca6 >/dev/null 2>&1 || true
