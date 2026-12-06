@@ -19,7 +19,9 @@ mkdir -p "$OUT" "$WORK/src/brightness-plus-$VERSION"
 
 # ---------- общий набор файлов ----------
 SRC="$WORK/src/brightness-plus-$VERSION"
-cp "$ROOT/brightness_plus.py" "$ROOT/Main.qml" "$ROOT/Overlay.qml" "$SRC/"
+cp "$ROOT/brightness_plus.py" "$ROOT/Main.qml" "$ROOT/Overlay.qml" \
+    "$ROOT/OverlayGnome.qml" "$SRC/"
+cp "$ROOT/share/brightness-plus.svg" "$SRC/brightness-plus.svg"
 cp "$ROOT/install.sh" "$ROOT/uninstall.sh" "$ROOT/LICENSE" "$SRC/"
 cp "$ROOT"/README*.md "$SRC/"
 cp -a "$ROOT/share" "$ROOT/packaging" "$ROOT/docs" "$SRC/"
@@ -30,6 +32,9 @@ stage() {
     install -Dm644 "$ROOT/brightness_plus.py" "$root/usr/share/brightness-plus/brightness_plus.py"
     install -Dm644 "$ROOT/Main.qml" "$root/usr/share/brightness-plus/Main.qml"
     install -Dm644 "$ROOT/Overlay.qml" "$root/usr/share/brightness-plus/Overlay.qml"
+    install -Dm644 "$ROOT/OverlayGnome.qml" "$root/usr/share/brightness-plus/OverlayGnome.qml"
+    install -Dm644 "$ROOT/share/brightness-plus.svg" \
+        "$root/usr/share/brightness-plus/brightness-plus.svg"
 
     install -d "$root/usr/bin"
     cat > "$root/usr/bin/brightness-plus" <<'EOF'
@@ -64,12 +69,12 @@ Architecture: all
 Maintainer: emflekw <282206632+emflekw@users.noreply.github.com>
 Installed-Size: $INSTALLED_SIZE
 Depends: python3, python3-pyside6.qml | python3-pyside6
-Recommends: ddcutil, brightnessctl, qml6-module-org-kde-kirigami | qml6-module-org-kde-kirigami2, qml6-module-org-kde-layershell | layer-shell-qt, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick, libayatana-appindicator3-1 | libappindicator3-1, python3-gi, gir1.2-ayatanaappindicator3-0.1, libgtk-3-0
-Description: Brightness+ — brightness, dimming and contrast for KDE Plasma 6 Wayland
- A tiny brightness utility: monitor brightness via DDC/CI, KWin or the
- backlight, a click-through black overlay for dimming below the monitor
- minimum, and contrast control via DDC/CI VCP 12 or a software ICC curve.
- Per-monitor settings, tray icon and autostart.
+Recommends: ddcutil, brightnessctl, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-org-kde-layershell | layer-shell-qt, colord, libayatana-appindicator3-1 | libappindicator3-1, python3-gi, gir1.2-ayatanaappindicator3-0.1, libgtk-3-0
+Description: Brightness+ — brightness, dimming and contrast for KDE Plasma and GNOME Wayland
+ A tiny brightness utility: monitor brightness via DDC/CI, KWin, GNOME or
+ the backlight, a click-through black overlay for dimming below the monitor
+ minimum, and contrast control via DDC/CI VCP 12 or a software ICC curve
+ (KWin or colord). Per-monitor settings, tray icon and autostart.
 EOF
 chmod 0644 "$DEB/DEBIAN/control"
 (cd "$DEB" && find usr -type f -exec md5sum {} + > DEBIAN/md5sums)
@@ -101,7 +106,7 @@ cat > "$ARCH/.PKGINFO" <<EOF
 pkgname = brightness-plus
 pkgbase = brightness-plus
 pkgver = $VERSION-$RELEASE
-pkgdesc = Brightness, dimming and contrast for KDE Plasma 6 / Wayland
+pkgdesc = Brightness, dimming and contrast for KDE Plasma and GNOME Wayland
 url = https://github.com/emflekw/brightness-plus
 builddate = $(date +%s)
 packager = emflekw <282206632+emflekw@users.noreply.github.com>
@@ -110,11 +115,10 @@ arch = any
 license = MIT
 depend = python
 depend = pyside6
-depend = kirigami
-depend = layer-shell-qt
-depend = qqc2-desktop-style
 optdepend = ddcutil: DDC/CI brightness and contrast for external monitors
 optdepend = brightnessctl: backlight control for laptops
+optdepend = layer-shell-qt: KDE layer-shell dimming overlay
+optdepend = colord: ICC contrast in GNOME
 optdepend = libayatana-appindicator: tray icon
 optdepend = python-gobject: tray icon
 optdepend = gtk3: tray icon

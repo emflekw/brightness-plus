@@ -10,7 +10,7 @@
 
 В начале был Свет. Потом came KDE и сказал: «Яркость — от 0 до 100, и ни шагу ниже». И опечалился народ, ибо хотел он затемниться в ночи, как ёжик в тумане, и вознестись выше небес, как шаурма на выносе.
 
-И тогда пришли мы — с бубном, паяльником и `ddcutil` — и рекли: «Да будет свет! А потом да будет тьма!» И завелась **Яркость+** — утилита для **KDE Plasma 6 / Wayland**, что общается с духами монитора по протоколу DDC/CI и творит три колдовства:
+И тогда пришли мы — с бубном, паяльником и `ddcutil` — и рекли: «Да будет свет! А потом да будет тьма!» И завелась **Яркость+** — утилита для **KDE Plasma 6 и GNOME / Wayland**, что общается с духами монитора по протоколу DDC/CI и творит три колдовства:
 
 * **Яркость монитора** — внатуре аппаратная, 0–100 %, как у KDE, но с проверкой записи, чтобы дух не надул и не поставил 100 там, где просили 40;
 * **Затемнение** — чёрная магия 0–90 %: чёрный слой поверх всех окон, и можно уйти **ниже аппаратного минимума**, куда простым смертным вход воспрещён;
@@ -36,34 +36,39 @@
 
 ## Требования (без этого колдовство не заведётся)
 
-* KDE Plasma 6 и сессия **Wayland** (на X11 слой не работает — там свои бесы, мы туда не лезем).
-* `ddcutil` — это наш посох для общения с духами монитора.
+* KDE Plasma 6 или GNOME и сессия **Wayland** (на X11 слой не работает — там свои бесы, мы туда не лезем).
+* `ddcutil` — это наш посох для общения с духами монитора. В GNOME без него внешний монитор не приручить, в KDE есть запасной дух KWin.
 * `PySide6` (Qt 6 Quick).
-* QML-модули: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`.
+* `colord` — для ICC-контраста в GNOME.
+* QML-модули: `layer-shell-qt` и `qqc2-desktop-style` (только для KDE, необязательно).
 * Для иконки в лотке: `libayatana-appindicator`, `python-gobject`, `gtk3` (без них работает, но без иконки — как без шапки).
 
 Arch Linux:
 
 ```bash
-sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
-    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+sudo pacman -S --needed ddcutil pyside6 colord \
+    libayatana-appindicator python-gobject gtk3
+# optional on KDE:
+sudo pacman -S --needed layer-shell-qt qqc2-desktop-style
 ```
 
 Debian / Ubuntu (если ставишь из исходников; `.deb` сам притащит зависимости, как кошка котят):
 
 ```bash
-sudo apt install ddcutil brightnessctl python3-pyside6.qml \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+sudo apt install ddcutil brightnessctl python3-pyside6.qml colord \
     qml6-module-qtquick-controls qml6-module-qtquick-layouts \
     libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+# optional on KDE:
+sudo apt install qml6-module-org-kde-layershell
 ```
 
 Fedora (`.rpm` тоже не лыком шит — зависимости подтянет сам):
 
 ```bash
-sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
-    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
-    python3-gobject gtk3
+sudo dnf install ddcutil brightnessctl python3-pyside6 colord \
+    libayatana-appindicator-gtk3 python3-gobject gtk3
+# optional on KDE:
+sudo dnf install layer-shell-qt qqc2-desktop-style
 ```
 
 Проверь, что монитор откликается на зов DDC/CI:
@@ -91,10 +96,10 @@ cd brightness-plus
 
 В [релизах](https://github.com/emflekw/brightness-plus/releases) лежат готовые байты, чтоб ты не мучился с бубном:
 
-* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
-* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
-* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
+* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
+* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
+* `Brightness-1.2.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
 
 Контрольные суммы — в `SHA256SUMS`, чтобы никто не подсунул тебе левый `.deb` с духами.
 
@@ -143,10 +148,12 @@ brightness-plus quit       # выйти
 
 ## Ограничения (ложка дёгтя)
 
-* Только Wayland и KDE Plasma 6 (используется `org.kde.layershell`).
+* Только Wayland: KDE Plasma 6 или GNOME.
+* В GNOME для яркости внешнего монитора нужен `ddcutil` — у Mutter нет своего API. Без него затемнение всё равно колдует.
+* Затемнение в GNOME — полноэкранное окно, поэтому переключатель окон может ненадолго его показать, пока тьма активна.
 * Качество и доступность DDC/CI зависят от монитора, кабеля и порта — как урожай от погоды.
 * Программный контраст на ноуте — это ICC-кривая: работает, пока KWin применяет цветовой профиль, и физическую подсветку матрицы не меняет. На HDR-экранах может вести себя иначе — духи не договаривают.
-* Мультимониторный режим проверен только на одном экране: **второй монитор умер**. Царствие ему небесное, земля пухом, пусть крутится в Вальгалле. Поэтому работу двух дисплеев одновременно проверить не удалось. Код рассчитан на несколько мониторов, но это не тестировалось — как прыжок с парашютом без парашюта.
+* Проверено на Arch Linux / CachyOS с KDE Plasma 6 и GNOME Wayland, в том числе с двумя мониторами. Остальные дистрибутивы собираются из тех же исходников, но автором не тестировались — один человек с ИИ физически не может проверить все дистрибутивы.
 
 ## ЧаВо (вопросы, что задают в гараже)
 
@@ -154,7 +161,7 @@ brightness-plus quit       # выйти
 — Реально, братан. Духи подтвердили, `getvcp` не даст соврать.
 
 **— А если второй монитор?**
-— Соболезнуем. Код готов, а второй монитор — уже нет. Помянем.
+— Уже воскрес: проверили два монитора в GNOME и KDE. Помянем старые страдания.
 
 **— А на X11?**
 — Нет. Там свои бесы, у нас свой Wayland.

@@ -6,7 +6,7 @@
 
 ![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
 
-Ein schlankes Helligkeitswerkzeug für **KDE Plasma 6 / Wayland** mit drei Modi:
+Ein schlankes Helligkeitswerkzeug für **KDE Plasma 6 und GNOME / Wayland** mit drei Modi:
 
 * **Monitorhelligkeit** — 0–100 %: externe Monitore über DDC/CI, Notebooks über KWin oder die Hintergrundbeleuchtung (`/sys/class/backlight`, `brightnessctl`);
 * **zusätzliches Abdunkeln** — eine schwarze 0–90-%-Überlagerung über allen Fenstern: **dunkler als das Hardware-Minimum**;
@@ -32,35 +32,40 @@ Die Überlagerung wird über `zwlr_layer_shell_v1` (`LayerOverlay`) gezeichnet, 
 
 ## Voraussetzungen
 
-* KDE Plasma 6, **Wayland**-Sitzung (unter X11 funktioniert die Überlagerung nicht);
-* `ddcutil` — externe Monitore über DDC/CI (optional: ohne es werden KWin und die Hintergrundbeleuchtung verwendet);
+* KDE Plasma 6 oder GNOME, **Wayland**-Sitzung (unter X11 funktioniert die Überlagerung nicht);
+* `ddcutil` — externe Monitore über DDC/CI (unter GNOME erforderlich; unter KDE werden ohne es KWin und die Hintergrundbeleuchtung verwendet);
 * `brightnessctl` — optional, für die Notebook-Hintergrundbeleuchtung;
 * `PySide6` (Qt 6 Quick);
-* QML-Module: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
+* `colord` — ICC-Kontrast unter GNOME;
+* QML-Module: `layer-shell-qt` (KDE, optional), `qqc2-desktop-style` (KDE, optional);
 * für das Infobereichssymbol: `libayatana-appindicator`, `python-gobject`, `gtk3` (ohne sie läuft die App, nur ohne Symbol).
 
 Arch Linux:
 
 ```bash
-sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
-    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+sudo pacman -S --needed ddcutil pyside6 colord \
+    libayatana-appindicator python-gobject gtk3
+# optional on KDE:
+sudo pacman -S --needed layer-shell-qt qqc2-desktop-style
 ```
 
 Debian / Ubuntu (für Quellcode-Installationen; das `.deb` zieht Abhängigkeiten automatisch):
 
 ```bash
-sudo apt install ddcutil brightnessctl python3-pyside6.qml \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+sudo apt install ddcutil brightnessctl python3-pyside6.qml colord \
     qml6-module-qtquick-controls qml6-module-qtquick-layouts \
     libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+# optional on KDE:
+sudo apt install qml6-module-org-kde-layershell
 ```
 
 Fedora (das `.rpm` zieht Abhängigkeiten automatisch):
 
 ```bash
-sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
-    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
-    python3-gobject gtk3
+sudo dnf install ddcutil brightnessctl python3-pyside6 colord \
+    libayatana-appindicator-gtk3 python3-gobject gtk3
+# optional on KDE:
+sudo dnf install layer-shell-qt qqc2-desktop-style
 ```
 
 Prüfen, ob der Monitor auf DDC/CI antwortet:
@@ -86,10 +91,10 @@ im Anwendungsmenü hinzu. `~/.local/bin` muss im `PATH` liegen.
 
 In den [Releases](https://github.com/emflekw/brightness-plus/releases) liegen fertige Pakete:
 
-* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
-* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
-* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — portables Archiv: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
+* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
+* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
+* `Brightness-1.2.0.tar.gz` — portables Archiv: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
 
 Prüfsummen stehen in `SHA256SUMS`.
 
@@ -138,10 +143,12 @@ brightness-plus quit       # beenden
 
 ## Einschränkungen
 
-* Nur Wayland und KDE Plasma 6 (verwendet `org.kde.layershell`).
+* Nur Wayland: KDE Plasma 6 oder GNOME.
+* Unter GNOME benötigt die Helligkeit externer Monitore `ddcutil`. Ohne es funktioniert das Abdunkeln weiterhin.
+* Die GNOME-Abdunkelung ist ein Vollbildfenster, daher kann die Fensterübersicht sie während des Abdunkelns kurz anzeigen.
 * Qualität und Verfügbarkeit von DDC/CI hängen von Monitor, Kabel und Anschluss ab.
 * Der softwarebasierte Kontrast auf Notebooks ist eine ICC-Kurve: Er wirkt nur, solange KWin das Farbprofil anwendet, und ändert nicht die physische Hintergrundbeleuchtung des Panels. Bei HDR-Bildschirmen kann das Verhalten abweichen.
-* Der Mehrmonitor-Modus wurde nur auf einem Bildschirm getestet: Der zweite Monitor ist gestorben, daher konnte der Betrieb mit zwei Bildschirmen gleichzeitig nicht geprüft werden. Der Code unterstützt mehrere Monitore, wurde aber nicht getestet. Помянем.
+* Getestet auf Arch Linux / CachyOS mit KDE Plasma 6 und GNOME Wayland, auch mit zwei Monitoren. Andere Distributionen werden aus denselben Quellen gebaut, aber vom Autor nicht getestet — eine Person mit KI kann nicht jede Distribution physisch testen.
 
 ## Deinstallation
 

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Яркость+ — лёгкая утилита яркости для KDE Plasma 6 Wayland.
+Яркость+ — лёгкая утилита яркости для KDE Plasma 6 и GNOME Wayland.
 
   * яркость монитора напрямую через DDC/CI (ddcutil), с запасным
-    вариантом через KWin (kscreen-doctor / kscreenctl) или подсветку
+    вариантом через KWin (kscreen-doctor / kscreenctl), GNOME
+    (org.gnome.SettingsDaemon.Power) или подсветку
     (/sys/class/backlight, brightnessctl);
   * дополнительное программное затемнение через wayland-слой
-    (zwlr_layer_shell) — можно уйти ниже минимальной яркости монитора,
-    то есть затемнить сильнее, чем позволяет штатный ползунок KDE;
+    (zwlr_layer_shell) в KDE или полноэкранное click-through-окно
+    в GNOME — можно уйти ниже минимальной яркости монитора;
   * контраст: DDC/CI (VCP 12) для внешних мониторов и программная
-    ICC-кривая для ноутбуков и экранов без DDC/CI.
+    ICC-кривая для ноутбуков и экранов без DDC/CI (KWin или colord).
 
 CLI (для глобальных сочетаний клавиш):
     brightness-plus show
@@ -20,7 +21,8 @@ CLI (для глобальных сочетаний клавиш):
     brightness-plus up [N] / down [N]
     brightness-plus reset
     brightness-plus monitor 2     # выбрать монитор (1..N)
-    brightness-plus powerdevil    # перезапустить plasma-powerdevil
+    brightness-plus refresh       # перечитать список мониторов
+    brightness-plus powerdevil    # перезапустить plasma-powerdevil (KDE)
     brightness-plus quit
 """
 
@@ -44,13 +46,17 @@ from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtQuick import QQuickWindow
 
 APP_ID = "brightness-plus"
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QML_DIR = "/usr/lib/qt6/qml"  # системные QML-модули (Kirigami, layer-shell)
 
 MAX_DIM = 90  # % черного в программном затемнении
 DEBOUNCE = 0.18  # секунд: пауза перед записью в DDC/CI
 DDC_RETRIES = 3
+
+GNOME_POWER_DEST = "org.gnome.SettingsDaemon.Power"
+GNOME_POWER_PATH = "/org/gnome/SettingsDaemon/Power"
+GNOME_SCREEN_IFACE = "org.gnome.SettingsDaemon.Power.Screen"
 
 _DEBUG = bool(os.environ.get("BRIGHTNESS_PLUS_DEBUG"))
 
@@ -201,10 +207,11 @@ class MonitorState:
                  hw_max: int = 100, contrast: int = 100,
                  contrast_default: int = 100, contrast_max: int = 100,
                  contrast_mode: str = "icc", color_source: str = "sRGB",
-                 color_icc: str = "", backlight_device: str = "") -> None:
+                 color_icc: str = "", backlight_device: str = "",
+                 builtin: bool = False) -> None:
         self.key = key
         self.title = title
-        self.mode = mode          # "ddc" | "kscreen" | "backlight" | None
+        self.mode = mode          # "ddc" | "kscreen" | "gnome" | "backlight" | None
         self.display = display    # номер дисплея ddcutil
         self.output = output      # имя выхода KWin / QScreen
         self.hw = hw
@@ -218,7 +225,12 @@ class MonitorState:
         self.color_source = color_source or "sRGB"
         self.color_icc = color_icc or ""
         self.backlight_device = backlight_device or ""
+        self.builtin = bool(builtin)
         self.icc_path = ""
+        self.icc_file = ""
+        self.colord_device = ""
+        self.original_profile_id = ""
+        self.icc_profile_id = ""
         self.ddc_failures = 0
         self.ddc_broken = False
 
@@ -241,8 +253,12 @@ class Brightness(QObject):
     _statusSet = Signal(str)
     _applyFailed = Signal(str)
 
-    def __init__(self) -> None:
+    def __init__(self, screens=None) -> None:
         super().__init__()
+        desktop = (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
+        self._is_gnome = "gnome" in desktop or "unity" in desktop
+        self._is_kde = "kde" in desktop or "plasma" in desktop
+        self._screens = list(screens or [])
         self._monitors: list[MonitorState] = [
             MonitorState("", "поиск монитора…", None)
         ]
@@ -252,12 +268,15 @@ class Brightness(QObject):
         self._kscreen = shutil.which("kscreen-doctor")
         self._kscreenctl = shutil.which("kscreenctl")
         self._brightnessctl = shutil.which("brightnessctl")
+        self._colormgr = shutil.which("colormgr")
+        self._gdbus_bin = shutil.which("gdbus")
         self._tray = False
         self._allow_close = False
         self._window = None
         self._autostart = os.path.exists(self._autostart_path())
         self._icc = IccCurve()
         self._quitting = False
+        self._colord_repaired = False
 
         # очередь «последнее значение побеждает»: (монитор, вид) -> значение
         self._pending: dict[tuple[str, str], int] = {}
@@ -358,6 +377,15 @@ class Brightness(QObject):
     def _get_allow_close(self) -> bool:
         return self._allow_close
 
+    def _get_is_kde(self) -> bool:
+        return self._is_kde
+
+    def _get_is_gnome(self) -> bool:
+        return self._is_gnome
+
+    def _get_ddc_available(self) -> bool:
+        return bool(self._ddc)
+
     hw = Property(int, _get_hw, notify=hwChanged)
     dim = Property(int, _get_dim, notify=dimChanged)
     contrast = Property(int, _get_contrast, notify=contrastChanged)
@@ -368,6 +396,9 @@ class Brightness(QObject):
     autostart = Property(bool, _get_autostart, notify=autostartChanged)
     trayAvailable = Property(bool, _get_tray, notify=trayAvailableChanged)
     allowClose = Property(bool, _get_allow_close, notify=allowCloseChanged)
+    isKde = Property(bool, _get_is_kde, constant=True)
+    isGnome = Property(bool, _get_is_gnome, constant=True)
+    ddcAvailable = Property(bool, _get_ddc_available, constant=True)
 
     @Slot(bool)
     def setTrayAvailable(self, value: bool) -> None:
@@ -412,14 +443,15 @@ class Brightness(QObject):
     @Slot(int)
     def setHw(self, value: int) -> None:
         value = max(0, min(100, int(value)))
-        _log("setHw", value)
         monitor = self._current()
         if monitor is None:
             return
+        if monitor.key and value == monitor.hw:
+            return
+        _log("setHw", value)
         self._touched = True
-        if value != monitor.hw:
-            monitor.hw = value
-            self.hwChanged.emit()
+        monitor.hw = value
+        self.hwChanged.emit()
         self._queue(monitor.key, "hw", value)
 
     @Slot(int)
@@ -428,11 +460,12 @@ class Brightness(QObject):
         monitor = self._current()
         if monitor is None:
             return
+        if monitor.key and value == monitor.contrast:
+            return
         self._touched = True
         _log("setContrast", value)
-        if value != monitor.contrast:
-            monitor.contrast = value
-            self.contrastChanged.emit()
+        monitor.contrast = value
+        self.contrastChanged.emit()
         self._queue(monitor.key, "contrast", value)
 
     @Slot(int)
@@ -441,11 +474,12 @@ class Brightness(QObject):
         monitor = self._current()
         if monitor is None:
             return
+        if value == monitor.dim:
+            return
         self._touched = True
         _log("setDim", value)
-        if value != monitor.dim:
-            monitor.dim = value
-            self.dimChanged.emit()
+        monitor.dim = value
+        self.dimChanged.emit()
 
     @Slot(int)
     def selectMonitor(self, index: int) -> None:
@@ -484,6 +518,22 @@ class Brightness(QObject):
             if monitor.icc_path or monitor.contrast_mode == "icc":
                 self._restore_icc(monitor)
         self._icc.cleanup()
+
+    @Slot()
+    def refresh(self) -> None:
+        """Повторно ищет мониторы (полезно после подключения кабеля)."""
+        self._screens = self._collect_screens()
+        self._statusSet.emit("поиск монитора…")
+
+        def run() -> None:
+            try:
+                items = self._probe()
+                self._detected.emit(items)
+            except Exception as exc:  # noqa: BLE001
+                _log("probe failed", exc)
+                self._statusSet.emit("нет доступа к монитору")
+
+        threading.Thread(target=run, daemon=True).start()
 
     @Slot()
     def restartPowerDevil(self) -> None:
@@ -556,19 +606,85 @@ class Brightness(QObject):
         maximum = max(1, int(maximum or 100))
         return max(0, min(100, int(round(int(value) * 100 / maximum))))
 
+    @staticmethod
+    def _connector_key(name: str) -> str:
+        """Приводит имена выходов ddcutil/KWin/QScreen к общему виду."""
+        name = re.sub(r"^card\d+-", "", name or "")
+        name = re.sub(r"^(HDMI|DP|DVI|VGA)-A-(\d+)$", r"\1-\2", name)
+        return name.lower()
+
+    @staticmethod
+    def _collect_screens() -> list:
+        """Снимок QScreen: имя, человекочитаемое название, встроенность."""
+        result = []
+        for screen in QGuiApplication.screens():
+            title = " ".join(
+                part for part in (screen.manufacturer(), screen.model()) if part
+            )
+            result.append({
+                "name": screen.name(),
+                "title": title or screen.name(),
+                "builtin": Brightness._is_builtin(screen.name()),
+            })
+        return result
+
+    @staticmethod
+    def _is_builtin(name: str) -> bool:
+        return bool(re.match(r"^(eDP|LVDS|DSI)", name or "", re.IGNORECASE))
+
+    def _screen_outputs(self) -> list:
+        """Экраны из QGuiApplication, если KWin/kscreen недоступен (GNOME)."""
+        result = []
+        for item in self._screens:
+            if isinstance(item, dict):
+                name = str(item.get("name", ""))
+                title = str(item.get("title", ""))
+                builtin = bool(item.get("builtin"))
+            else:
+                try:
+                    name, title, builtin = item
+                except (TypeError, ValueError):
+                    continue
+            if not name:
+                continue
+            result.append({
+                "name": name,
+                "title": title or name,
+                "builtin": bool(builtin) or self._is_builtin(name),
+                "hw": 100,
+                "color_source": "",
+                "color_icc": "",
+                "backlight_device": "",
+            })
+        return result
+
     def _probe(self) -> list:
-        """KWin-выходы + DDC/CI; для eDP и экранов без DDC — KWin/Backlight."""
+        """Выходы KWin/QScreen + DDC/CI; для встроенных — GNOME/Backlight/KWin."""
         outputs = self._kscreen_outputs()
+        if not outputs:
+            outputs = self._screen_outputs()
         ddc = self._ddc_displays() if self._ddc else {}
+        ddc_by_key = {}
+        for ddc_name, (number, model) in ddc.items():
+            ddc_by_key.setdefault(
+                self._connector_key(ddc_name), (ddc_name, number, model)
+            )
         backlights = self._backlight_devices()
+        gnome_brightness = (
+            self._gnome_screen_brightness() if self._is_gnome else None
+        )
         items = []
         seen = set()
 
         for out in outputs:
             name = out["name"]
+            key = self._connector_key(name)
+            builtin = bool(out.get("builtin")) or self._is_builtin(name)
             hw = int(out.get("hw", 100))
-            if name in ddc:
-                number, model = ddc[name]
+            title = out.get("title") or name
+
+            if key in ddc_by_key:
+                ddc_name, number, model = ddc_by_key[key]
                 read = self._read_vcp(number, 10)
                 if read:
                     hw = self._percent(read[0], read[1])
@@ -587,7 +703,7 @@ class Brightness(QObject):
                     cmax = 100
                 items.append({
                     "key": name,
-                    "title": f"{model} · {name}" if model else name,
+                    "title": f"{model or title} · {name}",
                     "mode": "ddc",
                     "display": number,
                     "output": name,
@@ -601,21 +717,36 @@ class Brightness(QObject):
                     "color_source": out.get("color_source", "sRGB"),
                     "color_icc": out.get("color_icc", ""),
                     "backlight_device": out.get("backlight_device", ""),
+                    "builtin": builtin,
                 })
             else:
                 # В ddcutil этого выхода нет — в I2C даже не стучимся.
-                if not (self._kscreenctl or self._kscreen) and backlights:
+                if builtin and gnome_brightness is not None:
+                    mode = "gnome"
+                    backend = "GNOME"
+                    hw = gnome_brightness
+                    backlight = ""
+                elif builtin and backlights:
                     mode = "backlight"
                     backend = "Backlight"
                     hw = backlights[0]["percent"]
                     backlight = backlights[0]["device"]
-                else:
+                elif not self._is_gnome and (self._kscreenctl or self._kscreen):
                     mode = "kscreen"
                     backend = "KWin"
                     backlight = out.get("backlight_device", "")
+                elif backlights and not builtin and not self._is_gnome:
+                    mode = "kscreen"
+                    backend = "KWin"
+                    hw = backlights[0]["percent"]
+                    backlight = backlights[0]["device"]
+                else:
+                    mode = "none"
+                    backend = "нужен ddcutil" if not self._ddc else "нет DDC/CI"
+                    backlight = ""
                 items.append({
                     "key": name,
-                    "title": name,
+                    "title": title,
                     "mode": mode,
                     "display": 0,
                     "output": name,
@@ -629,12 +760,14 @@ class Brightness(QObject):
                     "color_source": out.get("color_source", "sRGB"),
                     "color_icc": out.get("color_icc", ""),
                     "backlight_device": backlight,
+                    "builtin": builtin,
                 })
-            seen.add(name)
+            seen.add(key)
 
-        # DDC-мониторы, которых не оказалось среди выходов KWin
+        # DDC-мониторы, которых не оказалось среди выходов KWin/QScreen
         for name, (number, model) in ddc.items():
-            if name in seen:
+            key = self._connector_key(name)
+            if key in seen:
                 continue
             read = self._read_vcp(number, 10)
             hw = self._percent(read[0], read[1]) if read else 100
@@ -662,9 +795,11 @@ class Brightness(QObject):
                 "color_source": "sRGB",
                 "color_icc": "",
                 "backlight_device": "",
+                "builtin": False,
             })
+            seen.add(key)
 
-        # Совсем без KWin: хотя бы внутренняя подсветка
+        # Совсем без KWin/GNOME: хотя бы внутренняя подсветка
         if not items and backlights:
             backlight = backlights[0]
             items.append({
@@ -683,6 +818,7 @@ class Brightness(QObject):
                 "color_source": "sRGB",
                 "color_icc": "",
                 "backlight_device": backlight["device"],
+                "builtin": True,
             })
         return items
 
@@ -793,6 +929,204 @@ class Brightness(QObject):
             result[name] = (int(number.group(1)), title)
         return result
 
+    # ---------- GNOME: яркость встроенного экрана и ICC через colord ----------
+
+    def _gdbus_call(self, *args, timeout: int = 6):
+        if not self._gdbus_bin:
+            return None
+        return self._run([
+            self._gdbus_bin, "call", "--session",
+            "--dest", GNOME_POWER_DEST,
+            "--object-path", GNOME_POWER_PATH,
+            *args,
+        ], timeout=timeout)
+
+    def _gnome_screen_brightness(self):
+        r = self._gdbus_call(
+            "--method", "org.freedesktop.DBus.Properties.Get",
+            GNOME_SCREEN_IFACE, "Brightness",
+        )
+        if not r or r.returncode != 0:
+            return None
+        m = re.search(r"-?\d+", r.stdout or "")
+        if not m:
+            return None
+        return max(0, min(100, int(m.group(0))))
+
+    def _apply_gnome_brightness(self, monitor: MonitorState, value: int) -> bool:
+        if not self._is_gnome:
+            return False
+        r = self._gdbus_call(
+            "--method", "org.freedesktop.DBus.Properties.Set",
+            GNOME_SCREEN_IFACE, "Brightness", f"<int32 {int(value)}>",
+        )
+        return bool(r and r.returncode == 0)
+
+    def _colormgr_run(self, args: list, timeout: int = 15):
+        if not self._colormgr:
+            return None
+        return self._run([self._colormgr, *args], timeout=timeout)
+
+    def _colormgr_device(self, output: str) -> str:
+        r = self._colormgr_run(["find-device-by-property", "XRANDR_name", output])
+        if not r or r.returncode != 0:
+            return ""
+        m = re.search(r"(?m)^Object Path:\s*(\S+)", r.stdout or "")
+        return m.group(1) if m else ""
+
+    def _colormgr_default_info(self, device: str):
+        r = self._colormgr_run(["device-get-default-profile", device])
+        if not r or r.returncode != 0:
+            return "", ""
+        text = r.stdout or ""
+        pid = re.search(r"(?m)^Profile ID:\s*(\S+)", text)
+        fname = re.search(r"(?m)^Filename:\s*(.+)$", text)
+        return (
+            pid.group(1) if pid else "",
+            fname.group(1).strip() if fname else "",
+        )
+
+    @staticmethod
+    def _is_our_icc(output: str, filename: str) -> bool:
+        base = os.path.basename(filename or "")
+        return bool(re.match(rf"^{re.escape(output)}-\d+\.icc$", base))
+
+    def _colormgr_edid_profile(self, output: str) -> str:
+        """Находит исходный EDID-профиль монитора в colord."""
+        r = self._colormgr_run(["find-device-by-property", "XRANDR_name", output])
+        if not r or r.returncode != 0:
+            return ""
+        m = re.search(r"OutputEdidMd5=([0-9a-fA-F]+)", r.stdout or "")
+        if not m:
+            return ""
+        data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        path = os.path.join(data, "icc", f"edid-{m.group(1).lower()}.icc")
+        if not os.path.exists(path):
+            return ""
+        r = self._colormgr_run(["find-profile-by-filename", path])
+        if not r or r.returncode != 0:
+            return ""
+        m = re.search(r"(?m)^Profile ID:\s*(\S+)", r.stdout or "")
+        return m.group(1) if m else ""
+
+    def _colormgr_original_profile(self, device: str, output: str) -> str:
+        pid, filename = self._colormgr_default_info(device)
+        if pid and self._is_our_icc(output, filename):
+            edid = self._colormgr_edid_profile(output)
+            if edid:
+                return edid
+        return pid
+
+    @staticmethod
+    def _remove_file(path: str) -> None:
+        try:
+            if path and os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            pass
+
+    def _gnome_cleanup_icc(self, output: str) -> None:
+        """Удаляет наши временные профили, оставшиеся после падения."""
+        r = self._colormgr_run(["get-profiles"])
+        if not r or r.returncode != 0:
+            return
+        pattern = re.compile(rf"^{re.escape(output)}-\d+\.icc$")
+        for block in re.split(r"\n\s*\n", r.stdout or ""):
+            pid = re.search(r"(?m)^Profile ID:\s*(\S+)", block)
+            fname = re.search(r"(?m)^Filename:\s*(.+)$", block)
+            if not pid or not fname:
+                continue
+            filename = fname.group(1).strip()
+            if pattern.match(os.path.basename(filename)):
+                self._colormgr_run(["delete-profile", pid.group(1)])
+                self._remove_file(filename)
+
+    def _gnome_repair_colord(self, monitor: MonitorState) -> None:
+        """Возвращает EDID-профиль, если прошлый запуск оставил наш ICC."""
+        if not self._colormgr or not monitor.output:
+            return
+        device = self._colormgr_device(monitor.output)
+        if not device:
+            return
+        pid, filename = self._colormgr_default_info(device)
+        if pid and self._is_our_icc(monitor.output, filename):
+            edid = self._colormgr_edid_profile(monitor.output)
+            if edid:
+                self._colormgr_run([
+                    "device-make-profile-default", device, edid,
+                ])
+        self._gnome_cleanup_icc(monitor.output)
+        # colord копирует импортированные профили в ~/.local/share/icc;
+        # после падения там могли остаться осиротевшие файлы
+        data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        icc_dir = os.path.join(data, "icc")
+        try:
+            for name in os.listdir(icc_dir):
+                if self._is_our_icc(monitor.output, name):
+                    try:
+                        os.remove(os.path.join(icc_dir, name))
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+    def _gnome_set_icc(self, monitor: MonitorState, path: str) -> bool:
+        """Применяет ICC-профиль через colord (GNOME)."""
+        if not self._colormgr or not path or not monitor.output:
+            return False
+        device = monitor.colord_device or self._colormgr_device(monitor.output)
+        if not device:
+            return False
+        if not monitor.original_profile_id:
+            monitor.original_profile_id = self._colormgr_original_profile(
+                device, monitor.output
+            )
+            monitor.colord_device = device
+        r = self._colormgr_run(["import-profile", path])
+        if not r or r.returncode != 0:
+            return False
+        m = re.search(r"(?m)^Profile ID:\s*(\S+)", r.stdout or "")
+        if not m:
+            return False
+        pid = m.group(1)
+        fname = re.search(r"(?m)^Filename:\s*(.+)$", r.stdout or "")
+        filename = fname.group(1).strip() if fname else ""
+        r = self._colormgr_run(["device-add-profile", device, pid])
+        if not r or r.returncode != 0:
+            self._colormgr_run(["delete-profile", pid])
+            self._remove_file(filename)
+            return False
+        r = self._colormgr_run(["device-make-profile-default", device, pid])
+        if not r or r.returncode != 0:
+            self._colormgr_run(["delete-profile", pid])
+            self._remove_file(filename)
+            return False
+        old = monitor.icc_profile_id
+        old_file = monitor.icc_file
+        monitor.icc_profile_id = pid
+        monitor.icc_file = filename
+        if old and old != pid:
+            self._colormgr_run(["delete-profile", old])
+            if old_file and old_file != filename:
+                self._remove_file(old_file)
+        return True
+
+    def _gnome_restore_icc(self, monitor: MonitorState) -> None:
+        if not monitor.colord_device:
+            return
+        if monitor.original_profile_id:
+            self._colormgr_run([
+                "device-make-profile-default",
+                monitor.colord_device,
+                monitor.original_profile_id,
+            ])
+        if monitor.icc_profile_id:
+            self._colormgr_run(["delete-profile", monitor.icc_profile_id])
+            monitor.icc_profile_id = ""
+        if monitor.icc_file:
+            self._remove_file(monitor.icc_file)
+            monitor.icc_file = ""
+
     def _run(self, cmd: list, timeout: int = 10):
         try:
             return subprocess.run(
@@ -868,8 +1202,12 @@ class Brightness(QObject):
             monitor.ddc_failures += 1
             if monitor.ddc_failures >= 2:
                 monitor.ddc_broken = True
-                _log("DDC/CI недоступен, переключаюсь на KWin/Backlight", monitor.key)
+                _log("DDC/CI недоступен, переключаюсь на GNOME/KWin/Backlight", monitor.key)
 
+        if monitor.mode == "gnome" and self._apply_gnome_brightness(monitor, value):
+            monitor.backend = "GNOME"
+            self._emit_backend(monitor)
+            return
         if self._apply_kscreen_brightness(monitor, value):
             monitor.backend = "KWin"
             self._emit_backend(monitor)
@@ -879,7 +1217,10 @@ class Brightness(QObject):
             monitor.mode = "backlight"
             self._emit_backend(monitor)
             return
-        self._applyFailed.emit("не удалось изменить яркость")
+        if monitor.mode == "none" and not self._ddc:
+            self._applyFailed.emit("установите ddcutil для яркости монитора")
+        else:
+            self._applyFailed.emit("не удалось изменить яркость")
 
     def _apply_kscreen_brightness(self, monitor: MonitorState, value: int) -> bool:
         if not monitor.output:
@@ -939,6 +1280,9 @@ class Brightness(QObject):
         if not monitor.output:
             self._applyFailed.emit("контраст недоступен")
             return
+        if self._is_gnome and not self._colormgr:
+            self._applyFailed.emit("ICC в GNOME требует colord (colormgr)")
+            return
         if not self._icc.available:
             self._applyFailed.emit("ICC-профиль недоступен (нет liblcms2)")
             return
@@ -951,7 +1295,11 @@ class Brightness(QObject):
         if not path:
             self._applyFailed.emit("не удалось создать ICC-профиль")
             return
-        if self._kscreen_set_icc(monitor.output, path):
+        if self._is_gnome:
+            applied = self._gnome_set_icc(monitor, path)
+        else:
+            applied = self._kscreen_set_icc(monitor.output, path)
+        if applied:
             old = monitor.icc_path
             monitor.icc_path = path
             if old and old != path:
@@ -1002,6 +1350,12 @@ class Brightness(QObject):
         return False
 
     def _restore_icc(self, monitor: MonitorState) -> None:
+        if self._is_gnome:
+            self._gnome_restore_icc(monitor)
+            if monitor.icc_path:
+                self._icc.remove(monitor.icc_path)
+                monitor.icc_path = ""
+            return
         if not monitor.output:
             return
         if monitor.color_source == "ICC" and monitor.color_icc:
@@ -1027,8 +1381,12 @@ class Brightness(QObject):
             return "поиск монитора…"
         if monitor.mode == "ddc":
             text = "DDC/CI" if monitor.contrast_mode == "ddc" else "DDC/CI + ICC"
+        elif monitor.mode == "gnome":
+            text = "GNOME"
         elif monitor.mode == "backlight":
             text = "Backlight"
+        elif monitor.mode == "none":
+            text = "нужен ddcutil" if not self._ddc else "нет DDC/CI"
         else:
             text = "KWin"
         if len(self._monitors) > 1:
@@ -1054,9 +1412,13 @@ class Brightness(QObject):
 
     def _on_detected(self, items: list) -> None:
         if not items:
-            self._statusSet.emit("монитор не найден")
+            if self._is_gnome and not self._ddc:
+                self._statusSet.emit("монитор не найден · установите ddcutil")
+            else:
+                self._statusSet.emit("монитор не найден")
             return
 
+        current_key = self._current().key if self._current() else ""
         new = [
             MonitorState(
                 str(item.get("key", "")),
@@ -1074,13 +1436,27 @@ class Brightness(QObject):
                 str(item.get("color_source", "sRGB")),
                 str(item.get("color_icc", "")),
                 str(item.get("backlight_device", "")),
+                bool(item.get("builtin", False)),
             )
             for item in items
         ]
 
+        # после падения прошлого запуска могли остаться наши ICC-профили
+        if self._is_gnome and not self._colord_repaired:
+            for monitor in new:
+                if monitor.output:
+                    self._gnome_repair_colord(monitor)
+            self._colord_repaired = True
+
+        # затемнение — программное состояние, его не сбрасываем при обновлении
+        old_by_key = {m.key: m for m in self._monitors if m.key}
         old = self._monitors[0] if self._monitors else None
-        if old is not None and old.mode is None and self._touched:
-            new[0].dim = old.dim
+        for monitor in new:
+            prev = old_by_key.get(monitor.key)
+            if prev is not None:
+                monitor.dim = prev.dim
+            elif old is not None and old.mode is None and self._touched:
+                monitor.dim = old.dim
         # команды, отданные до определения монитора (CLI при старте)
         for kind, value in self._pre.items():
             if kind == "hw":
@@ -1092,6 +1468,11 @@ class Brightness(QObject):
 
         self._monitors = new
         self._index = 0
+        if current_key:
+            for index, monitor in enumerate(new):
+                if monitor.key == current_key:
+                    self._index = index
+                    break
         self.monitorsChanged.emit()
         self.monitorIndexChanged.emit()
         self.monitorChanged.emit()
@@ -1201,7 +1582,8 @@ def main() -> int:
         probe.disconnectFromServer()
         return 0
 
-    backend = Brightness()
+    screens = Brightness._collect_screens()
+    backend = Brightness(screens)
 
     engine = QQmlApplicationEngine()
 
@@ -1225,16 +1607,44 @@ def main() -> int:
         window.setIcon(icon)
 
     # ---------- программное затемнение: по одному слою на экран ----------
-    overlay_component = QQmlComponent(engine, os.path.join(HERE, "Overlay.qml"))
+    overlay_component = None
+    overlay_layer_shell = False
+    # На GNOME сначала пробуем полноэкранное окно: layer-shell-qt может быть
+    # установлен, но Mutter не умеет zwlr_layer_shell.
+    qml_names = (
+        ("OverlayGnome.qml", "Overlay.qml")
+        if backend.isGnome
+        else ("Overlay.qml", "OverlayGnome.qml")
+    )
+    for qml_name in qml_names:
+        component = QQmlComponent(engine, os.path.join(HERE, qml_name))
+        if component.isReady():
+            overlay_component = component
+            overlay_layer_shell = qml_name == "Overlay.qml"
+            _log("overlay:", qml_name)
+            break
+        _log("overlay", qml_name, "недоступен:", component.errorString())
     overlays = []  # (имя экрана, элемент)
 
     def update_overlays() -> None:
+        if overlay_component is None:
+            return
         for screen_name, item in overlays:
             dim = backend.overlay_opacity(screen_name)
             item.setProperty("dimOpacity", dim)
-            item.setVisible(dim > 0)
+            if overlay_layer_shell:
+                item.setVisible(dim > 0)
+            elif dim > 0:
+                if not item.isVisible():
+                    item.showFullScreen()
+            elif item.isVisible():
+                item.hide()
+            _log("overlay", screen_name, "dim", dim, "visible", item.isVisible(),
+                 item.width(), item.height())
 
     def rebuild_overlays() -> None:
+        if overlay_component is None:
+            return
         for _, old in overlays:
             try:
                 old.setVisible(False)
@@ -1247,8 +1657,22 @@ def main() -> int:
             item = overlay_component.create()
             if item is None:
                 continue
+            # На GNOME (обычное окно) платформенное окно нужно создать до
+            # setScreen: иначе Qt выбирает экран по курсору и затемнение
+            # оказывается не на том мониторе. Для layer-shell KDE не трогаем.
+            if not overlay_layer_shell:
+                try:
+                    item.create()
+                except Exception as exc:
+                    _log("overlay create error", exc)
             try:
                 item.setScreen(screen)
+            except Exception:
+                pass
+            try:
+                geometry = screen.geometry()
+                item.setWidth(geometry.width())
+                item.setHeight(geometry.height())
             except Exception:
                 pass
             item.setVisible(False)
@@ -1258,8 +1682,13 @@ def main() -> int:
     rebuild_overlays()
     backend.dimChanged.connect(update_overlays)
     backend.monitorsChanged.connect(update_overlays)
-    app.screenAdded.connect(lambda _s: QTimer.singleShot(0, rebuild_overlays))
-    app.screenRemoved.connect(lambda _s: QTimer.singleShot(0, rebuild_overlays))
+
+    def screens_changed(_screen=None) -> None:
+        QTimer.singleShot(0, rebuild_overlays)
+        QTimer.singleShot(0, backend.refresh)
+
+    app.screenAdded.connect(screens_changed)
+    app.screenRemoved.connect(screens_changed)
 
     # ---------- окно ----------
     def show_window() -> None:
@@ -1328,6 +1757,8 @@ def main() -> int:
                 backend.selectMonitor(int(float(parts[1])) - 1)
             elif name in ("powerdevil", "kick"):
                 backend.restartPowerDevil()
+            elif name in ("refresh", "reprobe"):
+                backend.refresh()
             elif name == "hide":
                 window.hide()
             elif name == "quit":
@@ -1361,7 +1792,8 @@ def main() -> int:
     # ---------- стартовое состояние ----------
     auto_hide = bool(command) and command.split()[0].lower() in (
         "set", "contrast", "dim", "up", "down", "brighter", "darker", "reset",
-        "monitor", "powerdevil", "kick", "hide", "quit", "autostart",
+        "monitor", "powerdevil", "kick", "refresh", "reprobe", "hide", "quit",
+        "autostart",
     )
     if not auto_hide:
         show_window()

@@ -8,15 +8,15 @@
 
 [![KDE Store](https://img.shields.io/badge/KDE%20Store-Brightness--Plus-blue)](https://store.kde.org/p/2383546) [![OpenDesktop](https://img.shields.io/badge/OpenDesktop-Brightness--Plus-blue)](https://www.opendesktop.org/p/2383546)
 
-A lightweight brightness utility for **KDE Plasma 6 / Wayland** with three modes:
+A lightweight brightness utility for **KDE Plasma 6 and GNOME / Wayland** with three modes:
 
-* **monitor brightness** — 0–100 %: DDC/CI for external monitors, KWin or the backlight (`/sys/class/backlight`, `brightnessctl`) for laptops;
+* **monitor brightness** — 0–100 %: DDC/CI for external monitors, KWin or GNOME for laptops, and the backlight (`/sys/class/backlight`, `brightnessctl`) as a fallback;
 * **extra dimming** — a 0–90 % black overlay on top of all windows: you can go **below the hardware minimum**;
-* **contrast** — 0–100 %: DDC/CI (VCP 12) for external monitors and a software ICC curve via KWin for laptops and screens without DDC/CI.
+* **contrast** — 0–100 %: DDC/CI (VCP 12) for external monitors and a software ICC curve via KWin (KDE) or colord (GNOME) for laptops and screens without DDC/CI.
 
 Settings are per monitor: pick one in the list in the window.
 
-The overlay is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), is fully transparent to mouse and keyboard, and works above regular and fullscreen windows. KDE draws it without capturing input, so clicks pass through.
+On KDE the overlay is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), fully transparent to mouse and keyboard, and works above regular and fullscreen windows. On GNOME/Mutter, which has no layer-shell, the same overlay is a fullscreen click-through window. In both cases clicks pass through.
 
 ![Screenshot](docs/screenshot.png)
 
@@ -28,10 +28,10 @@ The overlay is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), is fully transp
 
 ## Features
 
-* Sliders for monitor brightness, contrast, and dimming, a «Reset» button, and an active-backend indicator (DDC/CI, KWin, or Backlight).
+* Sliders for monitor brightness, contrast, and dimming, a «Reset» button, and an active-backend indicator (DDC/CI, KWin, GNOME, or Backlight).
 * Multiple monitors: each one has its own brightness, contrast, and dimming; choose a monitor in the window.
-* A «Restart PowerDevil» button — for when brightness gets stuck or KDE resets it.
-* System tray icon: «Open», «Reset», «Quit», with the current values in the title.
+* A «Restart PowerDevil» button on KDE — for when brightness gets stuck or KDE resets it. On GNOME there is a «Refresh monitor list» button instead.
+* System tray icon: «Open», «Reset», «Quit», with the current values in the title (on GNOME it needs the AppIndicator extension).
 * Closing the window hides it to the tray; the app keeps running.
 * Single instance: launching it again sends the command to the running process.
 * «Start automatically at login» checkbox — the app starts minimized to the tray. The window has a fixed size and cannot be maximized.
@@ -40,35 +40,40 @@ The overlay is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), is fully transp
 
 ## Requirements
 
-* KDE Plasma 6, **Wayland** session (the overlay does not work on X11);
-* `ddcutil` — external monitors over DDC/CI (optional: without it, KWin and the backlight are used);
+* KDE Plasma 6 or GNOME on a **Wayland** session (the overlay does not work on X11);
+* `ddcutil` — external monitors over DDC/CI. On GNOME this is effectively **required** for external-monitor brightness; on KDE it is optional (KWin can fall back);
 * `brightnessctl` — optional, for the laptop backlight;
 * `PySide6` (Qt 6 Quick);
-* QML modules: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
+* `colord` — ICC contrast on GNOME;
+* `layer-shell-qt` — KDE overlay above panels (optional; without it a fullscreen window is used);
 * for the tray icon: `libayatana-appindicator`, `python-gobject`, `gtk3` (without them the app still works, just without a tray icon).
 
-Arch Linux:
+Arch Linux / CachyOS:
 
 ```bash
-sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
-    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+sudo pacman -S --needed ddcutil pyside6 colord \
+    libayatana-appindicator python-gobject gtk3
+# optional on KDE:
+sudo pacman -S --needed layer-shell-qt
 ```
 
 Debian / Ubuntu (for source installs; the `.deb` pulls dependencies automatically):
 
 ```bash
-sudo apt install ddcutil brightnessctl python3-pyside6.qml \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+sudo apt install ddcutil brightnessctl python3-pyside6.qml colord \
     qml6-module-qtquick-controls qml6-module-qtquick-layouts \
     libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+# optional on KDE:
+sudo apt install qml6-module-org-kde-layershell
 ```
 
 Fedora (the `.rpm` pulls dependencies automatically):
 
 ```bash
-sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
-    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
-    python3-gobject gtk3
+sudo dnf install ddcutil brightnessctl python3-pyside6 colord \
+    libayatana-appindicator-gtk3 python3-gobject gtk3
+# optional on KDE:
+sudo dnf install layer-shell-qt
 ```
 
 Make sure the monitor responds over DDC/CI:
@@ -94,10 +99,10 @@ application menu. Make sure `~/.local/bin` is in your `PATH`.
 
 Prebuilt packages are available in [releases](https://github.com/emflekw/brightness-plus/releases):
 
-* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
-* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
-* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — portable archive: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
+* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
+* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
+* `Brightness-1.2.0.tar.gz` — portable archive: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
 
 Checksums are in `SHA256SUMS`.
 
@@ -110,17 +115,18 @@ brightness-plus
 ```
 
 * **Monitor** — choose a monitor in the list; each one keeps its own brightness, contrast, and dimming.
-* **Monitor brightness** — DDC/CI for an external monitor, KWin or backlight for a laptop.
-* **Contrast** — DDC/CI (VCP 12) for an external monitor, a software ICC curve for a laptop. On startup the current monitor contrast is read and remembered as the default.
-* **Extra dimming** — a black overlay; darker than KDE's built-in slider can go. It does not conflict with contrast.
+* **Monitor brightness** — DDC/CI for an external monitor, KWin/GNOME or backlight for a laptop.
+* **Contrast** — DDC/CI (VCP 12) for an external monitor, a software ICC curve for a laptop (KWin on KDE, colord on GNOME). On startup the current monitor contrast is read and remembered as the default.
+* **Extra dimming** — a black overlay; darker than the desktop's built-in slider can go. It does not conflict with contrast.
 * **Reset** — all monitors: brightness 100 %, dimming 0 %, contrast back to the value read at startup.
-* **Restart PowerDevil** — `systemctl --user restart plasma-powerdevil.service`.
+* **Restart PowerDevil** — KDE only: `systemctl --user restart plasma-powerdevil.service`.
+* **Refresh monitor list** — GNOME only: re-reads the connected displays after a cable change.
 
 Dimming values are not saved between runs — after you quit, the screen returns to normal. External-monitor contrast lives in the monitor itself; the ICC profile is removed on exit.
 
 ### Keyboard shortcuts
 
-«System Settings → Shortcuts → Command»:
+«System Settings → Shortcuts → Command» (KDE) or «Settings → Keyboard → Custom Shortcuts» (GNOME):
 
 ```bash
 brightness-plus up 10      # brighter by 10 %
@@ -129,27 +135,35 @@ brightness-plus set 70     # monitor brightness 70 %
 brightness-plus dim 40     # dimming 40 %
 brightness-plus contrast 70 # contrast 70 %
 brightness-plus monitor 2  # select monitor (1..N)
+brightness-plus refresh    # re-read the monitor list
 brightness-plus reset      # everything back to defaults
-brightness-plus powerdevil # restart PowerDevil
+brightness-plus powerdevil # restart PowerDevil (KDE)
 brightness-plus show       # open the window
 brightness-plus quit       # quit
 ```
 
 ## How it works
 
-* **Brightness** is written with `ddcutil --display N setvcp 10 V` and verified by reading `getvcp 10`; when the bus is busy it retries up to three times. If an output is not in `ddcutil` (a laptop, a screen without DDC/CI), I2C is not touched: `kscreenctl`/`kscreen-doctor` is used instead, then `/sys/class/backlight` or `brightnessctl`.
-* **Contrast** is written to VCP 12 on DDC/CI monitors and verified by reading. For laptops and screens without DDC/CI, a temporary ICC profile with a contrast curve is created and applied via `kscreenctl … set-icc-profile` (the equivalent of `kscreen-doctor output.<NAME>.iccProfilePath`); the original profile is restored on exit.
-* **Monitors** are matched like this: KWin outputs (`kscreenctl list-outputs --json`) are linked to DDC displays by DRM connector (`card1-HDMI-A-1` → `HDMI-A-1`). Each monitor has its own DDC number and its own dimming overlay.
+* **Brightness** is written with `ddcutil --display N setvcp 10 V` and verified by reading `getvcp 10`; when the bus is busy it retries up to three times. If an output is not in `ddcutil` (a laptop, a screen without DDC/CI), I2C is not touched: on KDE `kscreenctl`/`kscreen-doctor` is used, on GNOME `org.gnome.SettingsDaemon.Power.Screen`, then `/sys/class/backlight` or `brightnessctl`.
+* **Contrast** is written to VCP 12 on DDC/CI monitors and verified by reading. For laptops and screens without DDC/CI, a temporary ICC profile with a contrast curve is created and applied via `kscreenctl … set-icc-profile` on KDE or `colormgr` on GNOME; the original profile is restored on exit.
+* **Monitors** are matched like this: KWin outputs (`kscreenctl list-outputs --json`) or Qt screens on GNOME are linked to DDC displays by DRM connector (`card1-HDMI-A-1` → `HDMI-1`). Each monitor has its own DDC number and its own dimming overlay.
 * **Debounce and locking** — the slider has a 180 ms debounce, all `ddcutil` calls share one lock and are retried when the bus is busy (conflict with PowerDevil).
-* **Dimming** — a fullscreen Wayland window with `zwlr_layer_shell_v1` on the `overlay` layer. `Qt.WindowTransparentForInput` is enabled and the input region is left empty, so the layer does not intercept clicks. For translucency, `QQuickWindow.setDefaultAlphaBuffer(True)` is called before any window is created.
-* **Tray** — a StatusNotifierItem via `libayatana-appindicator`: Qt's built-in `QSystemTrayIcon` does not register on Wayland in Plasma.
+* **Dimming** — on KDE, a fullscreen Wayland window with `zwlr_layer_shell_v1` on the `overlay` layer. On GNOME/Mutter, a fullscreen frameless window with `Qt.WindowTransparentForInput` and an empty input region. For translucency, `QQuickWindow.setDefaultAlphaBuffer(True)` is called before any window is created.
+* **Tray** — a StatusNotifierItem via `libayatana-appindicator`: Qt's built-in `QSystemTrayIcon` does not register on Wayland. GNOME needs the AppIndicator extension for the icon to appear.
 
 ## Limitations
 
-* Wayland and KDE Plasma 6 only (uses `org.kde.layershell`).
-* DDC/CI quality and availability depend on the monitor, cable, and port.
-* Software contrast on a laptop is an ICC curve: it only works while KWin applies the colour profile and does not change the panel's physical backlight. On HDR screens the behaviour may differ.
-* Multi-monitor mode was tested on a single screen only: the second monitor died, so running two displays at once could not be verified. The code supports multiple monitors, but this was not tested. Помянем.
+* Wayland only: KDE Plasma 6 or GNOME. X11 is not supported.
+* On GNOME, external-monitor brightness requires `ddcutil` — Mutter has no built-in external-brightness API. Without `ddcutil` the dimming slider still works.
+* The GNOME dimming overlay is a fullscreen window, so the compositor may briefly show it in the window switcher while dimming is active.
+* DDC/CI quality and availability depend on the monitor, cable, and port. Some monitors accept brightness but ignore contrast writes (VCP 12); then the app falls back to the ICC curve.
+* Software contrast on a laptop is an ICC curve: it only works while the desktop applies the colour profile and does not change the panel's physical backlight. On HDR screens the behaviour may differ.
+* Tested on Arch Linux / CachyOS with KDE Plasma 6 and GNOME Wayland, including two monitors. Other distributions are built from the same sources but are not tested by the author — one person with AI cannot physically test every distribution.
+
+## Tested on
+
+* Arch Linux / CachyOS, KDE Plasma 6 Wayland;
+* Arch Linux / CachyOS, GNOME Wayland (two monitors, DDC/CI brightness, GNOME dimming, colord contrast).
 
 ## Uninstallation
 

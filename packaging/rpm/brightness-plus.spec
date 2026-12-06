@@ -1,29 +1,29 @@
 Name:           brightness-plus
-Version:        1.1.0
+Version:        1.2.0
 Release:        1%{?dist}
-Summary:        Brightness+ — brightness, dimming and contrast for KDE Plasma 6 / Wayland
+Summary:        Brightness+ — brightness, dimming and contrast for KDE Plasma and GNOME Wayland
 License:        MIT
 URL:            https://github.com/emflekw/brightness-plus
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 
 Requires:       python3
+Requires:       python3-pyside6
 Recommends:     ddcutil
 Recommends:     brightnessctl
-Requires:       python3-pyside6
-Recommends:     kf6-kirigami
 Recommends:     layer-shell-qt
-Recommends:     qqc2-desktop-style
+Recommends:     colord
 Recommends:     libayatana-appindicator-gtk3
 Recommends:     python3-gobject
 Recommends:     gtk3
 
 %description
-Brightness+ is a tiny brightness utility for KDE Plasma 6 on Wayland:
-monitor brightness via DDC/CI, KWin or the backlight, a click-through black
-overlay for dimming below the monitor minimum, and contrast control via
-DDC/CI VCP 12 or a software ICC curve. Per-monitor settings, a PowerDevil
-restart button, autostart and a tray icon.
+Brightness+ is a tiny brightness utility for KDE Plasma and GNOME on
+Wayland: monitor brightness via DDC/CI, KWin, GNOME or the backlight, a
+click-through black overlay for dimming below the monitor minimum, and
+contrast control via DDC/CI VCP 12 or a software ICC curve (KWin or
+colord). Per-monitor settings, a PowerDevil restart button on KDE,
+autostart and a tray icon.
 
 %prep
 %setup -q
@@ -35,6 +35,8 @@ mkdir -p %{buildroot}%{_datadir}/brightness-plus
 install -m 0644 brightness_plus.py %{buildroot}%{_datadir}/brightness-plus/brightness_plus.py
 install -m 0644 Main.qml %{buildroot}%{_datadir}/brightness-plus/Main.qml
 install -m 0644 Overlay.qml %{buildroot}%{_datadir}/brightness-plus/Overlay.qml
+install -m 0644 OverlayGnome.qml %{buildroot}%{_datadir}/brightness-plus/OverlayGnome.qml
+install -m 0644 share/brightness-plus.svg %{buildroot}%{_datadir}/brightness-plus/brightness-plus.svg
 
 install -d %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/brightness-plus <<'EOF'
@@ -68,6 +70,14 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor 2>/dev/null || :
 %{_datadir}/icons/hicolor/scalable/apps/brightness-plus.svg
 
 %changelog
+* Sun Dec 06 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.0-1
+- GNOME Wayland support: monitor enumeration, built-in brightness via
+  org.gnome.SettingsDaemon.Power, ICC contrast via colord and a
+  click-through fullscreen dimming overlay.
+- KDE support kept: layer-shell overlay, KWin brightness and PowerDevil.
+- Main.qml no longer requires Kirigami, so the app starts on GNOME.
+- Added "refresh" command and a monitor refresh button for GNOME.
+
 * Sat Dec 05 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.1.0-1
 - Contrast control: DDC/CI VCP 12 for external monitors, temporary ICC curve
   for laptops and screens without DDC/CI.

@@ -6,7 +6,7 @@
 
 ![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
 
-Легка утиліта яскравості для **KDE Plasma 6 / Wayland** із трьома режимами:
+Легка утиліта яскравості для **KDE Plasma 6 & GNOME / Wayland** із трьома режимами:
 
 * **яскравість монітора** — 0–100 %: DDC/CI для зовнішніх моніторів, KWin або підсвічування (`/sys/class/backlight`, `brightnessctl`) для ноутбуків;
 * **додаткове затемнення** — 0–90 % чорним шаром поверх усіх вікон: екран можна зробити **темнішим за апаратний мінімум**;
@@ -32,35 +32,40 @@
 
 ## Вимоги
 
-* KDE Plasma 6, сесія **Wayland** (на X11 шар не працює);
-* `ddcutil` — зовнішні монітори через DDC/CI (не обов'язковий: без нього використовуються KWin і підсвічування);
+* KDE Plasma 6 або GNOME, сесія **Wayland** (на X11 шар не працює);
+* `ddcutil` — зовнішні монітори через DDC/CI (у GNOME обов'язковий; у KDE без нього використовуються KWin і підсвічування);
 * `brightnessctl` — необов'язковий, для підсвічування ноутбука;
 * `PySide6` (Qt 6 Quick);
-* QML-модулі: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
+* `colord` — ICC-контраст у GNOME;
+* QML-модулі: `layer-shell-qt` (KDE, необов'язково), `qqc2-desktop-style` (KDE, необов'язково);
 * для іконки в лотку: `libayatana-appindicator`, `python-gobject`, `gtk3` (без них застосунок працює, але без лотка).
 
 Arch Linux:
 
 ```bash
-sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
-    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+sudo pacman -S --needed ddcutil pyside6 colord \
+    libayatana-appindicator python-gobject gtk3
+# optional on KDE:
+sudo pacman -S --needed layer-shell-qt qqc2-desktop-style
 ```
 
 Debian / Ubuntu (для встановлення з вихідного коду; `.deb` підтягне залежності сам):
 
 ```bash
-sudo apt install ddcutil brightnessctl python3-pyside6.qml \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+sudo apt install ddcutil brightnessctl python3-pyside6.qml colord \
     qml6-module-qtquick-controls qml6-module-qtquick-layouts \
     libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+# optional on KDE:
+sudo apt install qml6-module-org-kde-layershell
 ```
 
 Fedora (`.rpm` підтягне залежності сам):
 
 ```bash
-sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
-    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
-    python3-gobject gtk3
+sudo dnf install ddcutil brightnessctl python3-pyside6 colord \
+    libayatana-appindicator-gtk3 python3-gobject gtk3
+# optional on KDE:
+sudo dnf install layer-shell-qt qqc2-desktop-style
 ```
 
 Перевірте, що монітор відповідає через DDC/CI:
@@ -86,10 +91,10 @@ cd brightness-plus
 
 У [релізах](https://github.com/emflekw/brightness-plus/releases) є готові збірки:
 
-* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
-* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
-* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — переносний архів: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
+* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
+* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
+* `Brightness-1.2.0.tar.gz` — переносний архів: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
 
 Контрольні суми — у `SHA256SUMS`.
 
@@ -138,10 +143,12 @@ brightness-plus quit       # вийти
 
 ## Обмеження
 
-* Лише Wayland і KDE Plasma 6 (використовується `org.kde.layershell`).
+* Лише Wayland: KDE Plasma 6 або GNOME.
+* У GNOME для яскравості зовнішніх моніторів потрібен `ddcutil`. Без нього затемнення все одно працює.
+* Затемнення в GNOME — повноекранне вікно, тому перемикач вікон може ненадовго показати його, поки затемнення активне.
 * Якість і доступність DDC/CI залежать від монітора, кабелю й порту.
 * Програмний контраст на ноутбуці — це ICC-крива: він діє, доки KWin застосовує кольоровий профіль, і не змінює фізичне підсвічування матриці. На HDR-екранах поведінка може відрізнятися.
-* Режим кількох моніторів перевірено лише на одному екрані: другий монітор помер, тому роботу двох дисплеїв одночасно перевірити не вдалося. Код розрахований на кілька моніторів, але це не тестувалося. Помянем.
+* Перевірено на Arch Linux / CachyOS з KDE Plasma 6 і GNOME Wayland, зокрема з двома моніторами. Інші дистрибутиви збираються з тих самих джерел, але автор їх не тестував — одна людина зі ШІ фізично не може перевірити всі дистрибутиви.
 
 ## Видалення
 

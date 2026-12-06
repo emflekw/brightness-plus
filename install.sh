@@ -14,6 +14,8 @@ mkdir -p "$PREFIX" "$BIN" "$APPS" "$ICONS"
 install -m 0644 "$SRC/brightness_plus.py" "$PREFIX/brightness_plus.py"
 install -m 0644 "$SRC/Main.qml" "$PREFIX/Main.qml"
 install -m 0644 "$SRC/Overlay.qml" "$PREFIX/Overlay.qml"
+install -m 0644 "$SRC/OverlayGnome.qml" "$PREFIX/OverlayGnome.qml"
+install -m 0644 "$SRC/share/brightness-plus.svg" "$PREFIX/brightness-plus.svg"
 install -m 0755 "$SRC/uninstall.sh" "$PREFIX/uninstall.sh"
 install -m 0644 "$SRC/share/brightness-plus.svg" "$ICONS/brightness-plus.svg"
 

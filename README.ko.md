@@ -6,7 +6,7 @@
 
 ![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
 
-**KDE Plasma 6 / Wayland**용 가벼운 밝기 유틸리티로, 세 가지 모드가 있습니다:
+**KDE Plasma 6 & GNOME / Wayland**용 가벼운 밝기 유틸리티로, 세 가지 모드가 있습니다:
 
 * **모니터 밝기** — 0–100 %: 외부 모니터는 DDC/CI, 노트북은 KWin 또는 백라이트(`/sys/class/backlight`, `brightnessctl`) 사용;
 * **추가 어둡게** — 모든 창 위에 0–90 % 검은 오버레이: 하드웨어 최소 밝기보다 **더 어둡게** 만들 수 있습니다;
@@ -32,35 +32,40 @@
 
 ## 요구 사항
 
-* KDE Plasma 6, **Wayland** 세션 (X11에서는 오버레이가 동작하지 않습니다);
-* `ddcutil` — 외부 모니터를 DDC/CI로 제어(선택 사항: 없으면 KWin과 백라이트 사용);
+* KDE Plasma 6 또는 GNOME, **Wayland** 세션 (X11에서는 오버레이가 동작하지 않습니다);
+* `ddcutil` — 외부 모니터를 DDC/CI로 제어(GNOME에서는 필수, KDE에서는 없으면 KWin과 백라이트 사용);
 * `brightnessctl` — 선택 사항, 노트북 백라이트용;
 * `PySide6` (Qt 6 Quick);
-* QML 모듈: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
+* `colord` — GNOME의 ICC 대비용;
+* QML 모듈: `layer-shell-qt`(KDE, 선택), `qqc2-desktop-style`(KDE, 선택);
 * 트레이 아이콘: `libayatana-appindicator`, `python-gobject`, `gtk3` (없어도 앱은 동작하지만 트레이 아이콘이 없습니다).
 
 Arch Linux:
 
 ```bash
-sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
-    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+sudo pacman -S --needed ddcutil pyside6 colord \
+    libayatana-appindicator python-gobject gtk3
+# optional on KDE:
+sudo pacman -S --needed layer-shell-qt qqc2-desktop-style
 ```
 
 Debian / Ubuntu(소스에서 설치하는 경우. `.deb`는 의존성을 자동으로 설치합니다):
 
 ```bash
-sudo apt install ddcutil brightnessctl python3-pyside6.qml \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+sudo apt install ddcutil brightnessctl python3-pyside6.qml colord \
     qml6-module-qtquick-controls qml6-module-qtquick-layouts \
     libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+# optional on KDE:
+sudo apt install qml6-module-org-kde-layershell
 ```
 
 Fedora(`.rpm`은 의존성을 자동으로 설치합니다):
 
 ```bash
-sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
-    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
-    python3-gobject gtk3
+sudo dnf install ddcutil brightnessctl python3-pyside6 colord \
+    libayatana-appindicator-gtk3 python3-gobject gtk3
+# optional on KDE:
+sudo dnf install layer-shell-qt qqc2-desktop-style
 ```
 
 모니터가 DDC/CI에 응답하는지 확인하세요:
@@ -86,10 +91,10 @@ cd brightness-plus
 
 [릴리스](https://github.com/emflekw/brightness-plus/releases)에 미리 빌드된 패키지가 있습니다:
 
-* `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
-* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
-* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — 포터블 아카이브: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
+* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
+* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
+* `Brightness-1.2.0.tar.gz` — 포터블 아카이브: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
 
 체크섬은 `SHA256SUMS`에 있습니다.
 
@@ -138,10 +143,12 @@ brightness-plus quit       # 종료
 
 ## 제한 사항
 
-* Wayland와 KDE Plasma 6만 지원 (`org.kde.layershell` 사용).
+* Wayland만 지원: KDE Plasma 6 또는 GNOME.
+* GNOME에서 외부 모니터 밝기를 바꾸려면 `ddcutil`이 필요합니다. 없어도 어둡게 하기는 사용할 수 있습니다.
+* GNOME의 어둡게 하기 레이어는 전체 화면 창이므로, 어둡게 하는 동안 창 전환기에 잠깐 보일 수 있습니다.
 * DDC/CI의 품질과 가용성은 모니터, 케이블, 포트에 따라 다릅니다.
 * 노트북의 소프트웨어 대비는 ICC 곡선입니다. KWin이 색상 프로파일을 적용하는 동안에만 동작하며 패널의 물리적 백라이트를 바꾸지 않습니다. HDR 화면에서는 동작이 다를 수 있습니다.
-* 다중 모니터 모드는 한 화면에서만 테스트했습니다: 두 번째 모니터가 고장 나서 두 화면을 동시에 사용하는 것은 검증하지 못했습니다. 코드는 여러 모니터를 지원하지만 테스트되지 않았습니다. Помянем.
+* Arch Linux / CachyOS의 KDE Plasma 6 및 GNOME Wayland에서 두 모니터를 포함해 테스트했습니다. 다른 배포판은 같은 소스로 빌드되지만 작성자가 테스트하지는 않았습니다——한 사람과 AI가 모든 배포판을 실제로 시험할 수는 없습니다.
 
 ## 제거
 

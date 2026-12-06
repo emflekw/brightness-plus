@@ -1,15 +1,17 @@
 # Maintainer: emflekw <282206632+emflekw@users.noreply.github.com>
 pkgname=brightness-plus
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
-pkgdesc="Brightness, dimming and contrast for KDE Plasma 6 / Wayland"
+pkgdesc="Brightness, dimming and contrast for KDE Plasma and GNOME Wayland"
 arch=('any')
 url="https://github.com/emflekw/brightness-plus"
 license=('MIT')
-depends=('python' 'pyside6' 'kirigami' 'layer-shell-qt' 'qqc2-desktop-style')
+depends=('python' 'pyside6')
 optdepends=(
     'ddcutil: DDC/CI brightness and contrast for external monitors'
     'brightnessctl: backlight control for laptops'
+    'layer-shell-qt: KDE layer-shell dimming overlay'
+    'colord: ICC contrast in GNOME'
     'libayatana-appindicator: tray icon'
     'python-gobject: tray icon'
     'gtk3: tray icon'
@@ -23,6 +25,9 @@ package() {
     install -Dm644 brightness_plus.py "$pkgdir/usr/share/brightness-plus/brightness_plus.py"
     install -Dm644 Main.qml "$pkgdir/usr/share/brightness-plus/Main.qml"
     install -Dm644 Overlay.qml "$pkgdir/usr/share/brightness-plus/Overlay.qml"
+    install -Dm644 OverlayGnome.qml "$pkgdir/usr/share/brightness-plus/OverlayGnome.qml"
+    install -Dm644 share/brightness-plus.svg \
+        "$pkgdir/usr/share/brightness-plus/brightness-plus.svg"
 
     install -Dm755 /dev/stdin "$pkgdir/usr/bin/brightness-plus" <<'EOF'
 #!/bin/sh

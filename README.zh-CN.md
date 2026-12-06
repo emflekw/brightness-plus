@@ -6,7 +6,7 @@
 
 ![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
 
-一款适用于 **KDE Plasma 6 / Wayland** 的轻量级亮度工具，具有三种模式：
+一款适用于 **KDE Plasma 6 & GNOME / Wayland** 的轻量级亮度工具，具有三种模式：
 
 * **显示器亮度** — 0–100 %：外接显示器走 DDC/CI，笔记本走 KWin 或背光（`/sys/class/backlight`、`brightnessctl`）；
 * **额外变暗** — 在所有窗口上方叠加 0–90 % 的黑色图层：可以比硬件最低亮度**更暗**；
@@ -32,35 +32,40 @@
 
 ## 环境要求
 
-* KDE Plasma 6，**Wayland** 会话（X11 下图层不可用）；
-* `ddcutil` — 外接显示器通过 DDC/CI 控制（可选：没有它就用 KWin 和背光）；
+* KDE Plasma 6 或 GNOME，**Wayland** 会话（X11 下图层不可用）；
+* `ddcutil` — 外接显示器通过 DDC/CI 控制（GNOME 下必需；KDE 下没有它可用 KWin 和背光）；
 * `brightnessctl` — 可选，用于笔记本背光；
 * `PySide6`（Qt 6 Quick）；
-* QML 模块：`kirigami`、`layer-shell-qt`、`qqc2-desktop-style`；
+* `colord` — GNOME 下的 ICC 对比度；
+* QML 模块：`layer-shell-qt`（KDE，可选）、`qqc2-desktop-style`（KDE，可选）；
 * 托盘图标需要：`libayatana-appindicator`、`python-gobject`、`gtk3`（没有它们程序仍可运行，只是没有托盘图标）。
 
 Arch Linux：
 
 ```bash
-sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
-    qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+sudo pacman -S --needed ddcutil pyside6 colord \
+    libayatana-appindicator python-gobject gtk3
+# optional on KDE:
+sudo pacman -S --needed layer-shell-qt qqc2-desktop-style
 ```
 
 Debian / Ubuntu（从源码安装时；`.deb` 会自动安装依赖）：
 
 ```bash
-sudo apt install ddcutil brightnessctl python3-pyside6.qml \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+sudo apt install ddcutil brightnessctl python3-pyside6.qml colord \
     qml6-module-qtquick-controls qml6-module-qtquick-layouts \
     libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+# optional on KDE:
+sudo apt install qml6-module-org-kde-layershell
 ```
 
 Fedora（`.rpm` 会自动安装依赖）：
 
 ```bash
-sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
-    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
-    python3-gobject gtk3
+sudo dnf install ddcutil brightnessctl python3-pyside6 colord \
+    libayatana-appindicator-gtk3 python3-gobject gtk3
+# optional on KDE:
+sudo dnf install layer-shell-qt qqc2-desktop-style
 ```
 
 确认显示器支持 DDC/CI：
@@ -86,10 +91,10 @@ cd brightness-plus
 
 [Releases](https://github.com/emflekw/brightness-plus/releases) 页面提供现成安装包：
 
-* `Brightness_1.1.0_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.1.0_all.deb`
-* `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
-* `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — 便携归档：`tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness_1.2.0_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.0_all.deb`
+* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
+* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
+* `Brightness-1.2.0.tar.gz` — 便携归档：`tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
 
 校验和见 `SHA256SUMS`。
 
@@ -138,10 +143,12 @@ brightness-plus quit       # 退出
 
 ## 限制
 
-* 仅支持 Wayland 和 KDE Plasma 6（使用 `org.kde.layershell`）。
+* 仅支持 Wayland：KDE Plasma 6 或 GNOME。
+* GNOME 下外接显示器亮度需要 `ddcutil`。没有它，变暗仍可使用。
+* GNOME 的变暗层是全屏窗口，因此变暗时窗口切换器可能短暂显示它。
 * DDC/CI 的质量和可用性取决于显示器、线缆和接口。
 * 笔记本上的软件对比度是一条 ICC 曲线：只有当 KWin 应用色彩配置文件时才有效，并不会改变面板的物理背光。HDR 屏幕上的表现可能不同。
-* 多显示器模式只在单屏上测试过：第二台显示器坏了，因此无法验证两台显示器同时工作。代码支持多显示器，但未经测试。 Помянем.
+* 在 Arch Linux / CachyOS 的 KDE Plasma 6 和 GNOME Wayland 上测试过，包括两台显示器。其他发行版由同一份源码构建，但作者没有测试——一个人加 AI 无法实际测试每个发行版。
 
 ## 卸载
 
