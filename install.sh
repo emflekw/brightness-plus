@@ -12,6 +12,7 @@ ICONS="$DATA/icons/hicolor/scalable/apps"
 mkdir -p "$PREFIX" "$BIN" "$APPS" "$ICONS"
 
 install -m 0644 "$SRC/brightness_plus.py" "$PREFIX/brightness_plus.py"
+install -m 0644 "$SRC/i18n.py" "$PREFIX/i18n.py"
 install -m 0644 "$SRC/Main.qml" "$PREFIX/Main.qml"
 install -m 0644 "$SRC/Overlay.qml" "$PREFIX/Overlay.qml"
 install -m 0644 "$SRC/OverlayGnome.qml" "$PREFIX/OverlayGnome.qml"

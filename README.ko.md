@@ -91,10 +91,10 @@ cd brightness-plus
 
 [릴리스](https://github.com/emflekw/brightness-plus/releases)에 미리 빌드된 패키지가 있습니다:
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — 포터블 아카이브: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — 포터블 아카이브: `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 체크섬은 `SHA256SUMS`에 있습니다.
 
@@ -145,7 +145,7 @@ brightness-plus quit       # 종료
 
 * Wayland만 지원: KDE Plasma 6 또는 GNOME.
 * GNOME에서 외부 모니터 밝기를 바꾸려면 `ddcutil`이 필요합니다. 없어도 어둡게 하기는 사용할 수 있습니다.
-* GNOME의 어둡게 하기 레이어는 전체 화면 창이므로, 어둡게 하는 동안 창 전환기에 잠깐 보일 수 있습니다.
+* **소프트웨어 대비는 일부 모니터에서 아티팩트를 일으킬 수 있습니다.** LG 등 패널에서 ICC/VCGT 곡선으로 대비를 낮추면 줄무늬나 흐린 화면이 나타날 수 있습니다. 100%가 안전합니다.
 * DDC/CI의 품질과 가용성은 모니터, 케이블, 포트에 따라 다릅니다.
 * 노트북의 소프트웨어 대비는 ICC 곡선입니다. KWin이 색상 프로파일을 적용하는 동안에만 동작하며 패널의 물리적 백라이트를 바꾸지 않습니다. HDR 화면에서는 동작이 다를 수 있습니다.
 * Arch Linux / CachyOS의 KDE Plasma 6 및 GNOME Wayland에서 두 모니터를 포함해 테스트했습니다. 다른 배포판은 같은 소스로 빌드되지만 작성자가 테스트하지는 않았습니다——한 사람과 AI가 모든 배포판을 실제로 시험할 수는 없습니다.

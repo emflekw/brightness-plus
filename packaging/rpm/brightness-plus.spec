@@ -1,5 +1,5 @@
 Name:           brightness-plus
-Version:        1.2.0
+Version:        1.2.1
 Release:        1%{?dist}
 Summary:        Brightness+ — brightness, dimming and contrast for KDE Plasma and GNOME Wayland
 License:        MIT
@@ -33,6 +33,7 @@ autostart and a tray icon.
 %install
 mkdir -p %{buildroot}%{_datadir}/brightness-plus
 install -m 0644 brightness_plus.py %{buildroot}%{_datadir}/brightness-plus/brightness_plus.py
+install -m 0644 i18n.py %{buildroot}%{_datadir}/brightness-plus/i18n.py
 install -m 0644 Main.qml %{buildroot}%{_datadir}/brightness-plus/Main.qml
 install -m 0644 Overlay.qml %{buildroot}%{_datadir}/brightness-plus/Overlay.qml
 install -m 0644 OverlayGnome.qml %{buildroot}%{_datadir}/brightness-plus/OverlayGnome.qml
@@ -70,10 +71,18 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor 2>/dev/null || :
 %{_datadir}/icons/hicolor/scalable/apps/brightness-plus.svg
 
 %changelog
+* Sun Dec 06 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.1-1
+- GNOME dimming and contrast now go through a corrected VCGT curve in the
+  colord ICC profile, so the LG monitor dims and contrast is visible.
+- Settings tab: choose Auto / KDE Plasma / GNOME and switch the interface
+  language (English, Russian, Ukrainian, German, French, Spanish,
+  Portuguese, Chinese, Japanese, Korean and the joke "rofl" locale).
+- Documented that software contrast may cause artifacts on some monitors.
+
 * Sun Dec 06 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.0-1
 - GNOME Wayland support: monitor enumeration, built-in brightness via
-  org.gnome.SettingsDaemon.Power, ICC contrast via colord and a
-  click-through fullscreen dimming overlay.
+  org.gnome.SettingsDaemon.Power, ICC contrast via colord and gamma-LUT
+  dimming through a temporary colord profile.
 - KDE support kept: layer-shell overlay, KWin brightness and PowerDevil.
 - Main.qml no longer requires Kirigami, so the app starts on GNOME.
 - Added "refresh" command and a monitor refresh button for GNOME.

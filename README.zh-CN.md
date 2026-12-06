@@ -91,10 +91,10 @@ cd brightness-plus
 
 [Releases](https://github.com/emflekw/brightness-plus/releases) 页面提供现成安装包：
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — 便携归档：`tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — 便携归档：`tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 校验和见 `SHA256SUMS`。
 
@@ -145,7 +145,7 @@ brightness-plus quit       # 退出
 
 * 仅支持 Wayland：KDE Plasma 6 或 GNOME。
 * GNOME 下外接显示器亮度需要 `ddcutil`。没有它，变暗仍可使用。
-* GNOME 的变暗层是全屏窗口，因此变暗时窗口切换器可能短暂显示它。
+* **软件对比度在某些显示器上可能产生伪影。** 在 LG 等面板上，通过 ICC/VCGT 曲线降低对比度可能出现色带或画面发灰；100% 是安全值。
 * DDC/CI 的质量和可用性取决于显示器、线缆和接口。
 * 笔记本上的软件对比度是一条 ICC 曲线：只有当 KWin 应用色彩配置文件时才有效，并不会改变面板的物理背光。HDR 屏幕上的表现可能不同。
 * 在 Arch Linux / CachyOS 的 KDE Plasma 6 和 GNOME Wayland 上测试过，包括两台显示器。其他发行版由同一份源码构建，但作者没有测试——一个人加 AI 无法实际测试每个发行版。

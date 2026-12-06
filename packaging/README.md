@@ -2,7 +2,7 @@
 
 ```bash
 ./packaging/build-packages.sh            # версия берётся из brightness_plus.py
-./packaging/build-packages.sh 1.2.0      # или указать вручную
+./packaging/build-packages.sh 1.2.1      # или указать вручную
 ```
 
 Результат появится в `dist/`:

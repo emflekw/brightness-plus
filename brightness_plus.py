@@ -22,6 +22,8 @@ CLI (для глобальных сочетаний клавиш):
     brightness-plus reset
     brightness-plus monitor 2     # выбрать монитор (1..N)
     brightness-plus refresh       # перечитать список мониторов
+    brightness-plus lang de       # язык интерфейса
+    brightness-plus desktop gnome # режим рабочего стола: auto|kde|gnome
     brightness-plus powerdevil    # перезапустить plasma-powerdevil (KDE)
     brightness-plus quit
 """
@@ -45,8 +47,10 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtQuick import QQuickWindow
 
+import i18n
+
 APP_ID = "brightness-plus"
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QML_DIR = "/usr/lib/qt6/qml"  # системные QML-модули (Kirigami, layer-shell)
 
@@ -64,6 +68,33 @@ _DEBUG = bool(os.environ.get("BRIGHTNESS_PLUS_DEBUG"))
 def _log(*args) -> None:
     if _DEBUG:
         print("[brightness+]", *args, flush=True)
+
+
+def _config_path() -> str:
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, APP_ID, "config.json")
+
+
+def _load_config() -> dict:
+    try:
+        with open(_config_path(), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_config(config: dict) -> None:
+    path = _config_path()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(config, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except OSError as exc:
+        _log("config save failed:", exc)
 
 
 class _CIExyY(ctypes.Structure):
@@ -118,30 +149,47 @@ class IccCurve:
             self._dir = path
         return self._dir
 
-    def build(self, output: str, contrast: int) -> str:
-        """Создаёт профиль под указанный контраст 0..100 и возвращает путь."""
+    def build(self, output: str, contrast: int, dim: int = 0,
+              gnome: bool = False) -> str:
+        """Создаёт ICC-профиль и возвращает путь.
+
+        gnome=True: контраст и затемнение кладутся в VCGT — Mutter применяет
+        только его, а TRC оставляем нейтральным.
+        gnome=False: контраст кладётся в TRC для KWin, VCGT нейтральный.
+        """
         if self._lib is None:
             return ""
         contrast = max(0, min(100, int(contrast)))
+        dim = max(0, min(MAX_DIM, int(dim)))
         safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", output) or "display"
-        path = os.path.join(self._workdir(), f"{safe}-{contrast}.icc")
+        mode = "g" if gnome else "k"
+        path = os.path.join(
+            self._workdir(), f"{safe}-{contrast}-{dim}-{mode}.icc"
+        )
         if os.path.exists(path):
             return path
 
         n = 1024
         c = contrast / 100.0
-        # 100 % — нейтральная sRGB-кривая, меньше — сжатие диапазона.
+        # 100 % — нейтральная кривая, меньше — сжатие диапазона.
         slope = max(0.02, c)
         offset = (1.0 - slope) / 2.0
+        dim_scale = 1.0 - dim / 100.0
         trc = []
         vcgt = []
         for i in range(n):
             x = i / (n - 1)
-            # Профиль описывает более контрастный дисплей, поэтому KWin
-            # выдаёт сжатые коды — визуальный контраст падает.
-            y = ((x ** 2.2) - offset) / slope
-            trc.append(max(0, min(65535, int(round(y * 65535)))))
-            vcgt.append(max(0, min(65535, int(round((offset + slope * x) * 65535)))))
+            if gnome:
+                # Mutter берёт из профиля только VCGT: контраст + затемнение.
+                trc.append(max(0, min(65535, int(round((x ** 2.2) * 65535)))))
+                y = (offset + slope * x) * dim_scale
+            else:
+                # Профиль описывает более контрастный дисплей, поэтому KWin
+                # выдаёт сжатые коды — визуальный контраст падает.
+                y = ((x ** 2.2) - offset) / slope
+                trc.append(max(0, min(65535, int(round(y * 65535)))))
+                y = x  # нейтральный VCGT: затемнение в KDE делает оверлей
+            vcgt.append(max(0, min(65535, int(round(y * 65535)))))
 
         lib = self._lib
         arr = (ctypes.c_uint16 * n)(*trc)
@@ -162,10 +210,9 @@ class IccCurve:
             if not profile:
                 return ""
 
-            # Apple VCGT: прямая компрессия диапазона на уровне LUT видеокарты.
+            # Apple VCGT: тип(4), каналы(2), элементов(2), байт(2), таблица.
             data = bytearray(b"vcgt" + b"\x00" * 4)
-            data += struct.pack(">III", 0x00010000, 0, 0x00010000)
-            data += struct.pack(">I", n)
+            data += struct.pack(">IHHH", 0, 3, n, 2)
             for _ in range(3):
                 data += struct.pack(">" + "H" * n, *vcgt)
             buf = ctypes.create_string_buffer(bytes(data))
@@ -248,22 +295,40 @@ class Brightness(QObject):
     autostartChanged = Signal()
     trayAvailableChanged = Signal()
     allowCloseChanged = Signal()
+    languageChanged = Signal()
+    uiChanged = Signal()
+    desktopModeChanged = Signal()
+    restartRequested = Signal()
 
     _detected = Signal(object)
     _statusSet = Signal(str)
     _applyFailed = Signal(str)
 
-    def __init__(self, screens=None) -> None:
+    def __init__(self, screens=None, desktop_mode: str = "auto",
+                 language: str = "") -> None:
         super().__init__()
+        self._desktop_mode = (
+            desktop_mode if desktop_mode in ("auto", "kde", "gnome") else "auto"
+        )
         desktop = (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
-        self._is_gnome = "gnome" in desktop or "unity" in desktop
-        self._is_kde = "kde" in desktop or "plasma" in desktop
+        detected_gnome = "gnome" in desktop or "unity" in desktop
+        detected_kde = "kde" in desktop or "plasma" in desktop
+        if self._desktop_mode == "kde":
+            self._is_kde, self._is_gnome = True, False
+        elif self._desktop_mode == "gnome":
+            self._is_kde, self._is_gnome = False, True
+        else:
+            self._is_kde, self._is_gnome = detected_kde, detected_gnome
+        self._language = (
+            language if language in i18n.LANGUAGE_CODES
+            else i18n.detect_language()
+        )
         self._screens = list(screens or [])
         self._monitors: list[MonitorState] = [
-            MonitorState("", "поиск монитора…", None)
+            MonitorState("", self._t("st_searching"), None)
         ]
         self._index = 0
-        self._status = "поиск монитора…"
+        self._status = self._t("st_searching")
         self._ddc = shutil.which("ddcutil")
         self._kscreen = shutil.which("kscreen-doctor")
         self._kscreenctl = shutil.which("kscreenctl")
@@ -293,6 +358,15 @@ class Brightness(QObject):
         threading.Thread(target=self._worker, daemon=True).start()
 
     # ---------- вспомогательное ----------
+
+    def _t(self, key: str, **kwargs) -> str:
+        return i18n.translate(self._language, key, **kwargs)
+
+    def _set_status(self, key: str, **kwargs) -> None:
+        self._statusSet.emit(self._t(key, **kwargs))
+
+    def _fail(self, key: str, **kwargs) -> None:
+        self._applyFailed.emit(self._t(key, **kwargs))
 
     def _current(self):
         if 0 <= self._index < len(self._monitors):
@@ -329,11 +403,12 @@ class Brightness(QObject):
 
     def _autostart_text(self) -> str:
         command = self._self_command().replace('"', '\\"')
+        title = self._t("app_title")
         return (
             "[Desktop Entry]\n"
             "Type=Application\n"
-            "Name=Яркость+\n"
-            "Comment=Яркость+ — автозапуск при входе в систему\n"
+            f"Name={title}\n"
+            f"Comment={title} — autostart\n"
             f'Exec="{command}" autostart\n'
             "Icon=brightness-plus\n"
             "Terminal=false\n"
@@ -386,6 +461,30 @@ class Brightness(QObject):
     def _get_ddc_available(self) -> bool:
         return bool(self._ddc)
 
+    def _get_ui(self) -> dict:
+        return i18n.get_ui(self._language)
+
+    def _get_language(self) -> str:
+        return self._language
+
+    def _get_language_index(self) -> int:
+        return i18n.LANGUAGE_CODES.index(self._language)
+
+    def _get_language_names(self) -> list:
+        return [name for _, name in i18n.LANGUAGES]
+
+    def _get_language_codes(self) -> list:
+        return list(i18n.LANGUAGE_CODES)
+
+    def _get_desktop_mode(self) -> str:
+        return self._desktop_mode
+
+    def _get_desktop_mode_index(self) -> int:
+        return ("auto", "kde", "gnome").index(self._desktop_mode)
+
+    def _get_version(self) -> str:
+        return __version__
+
     hw = Property(int, _get_hw, notify=hwChanged)
     dim = Property(int, _get_dim, notify=dimChanged)
     contrast = Property(int, _get_contrast, notify=contrastChanged)
@@ -399,6 +498,47 @@ class Brightness(QObject):
     isKde = Property(bool, _get_is_kde, constant=True)
     isGnome = Property(bool, _get_is_gnome, constant=True)
     ddcAvailable = Property(bool, _get_ddc_available, constant=True)
+    ui = Property(dict, _get_ui, notify=uiChanged)
+    language = Property(str, _get_language, notify=languageChanged)
+    languageIndex = Property(int, _get_language_index, notify=languageChanged)
+    languageNames = Property(list, _get_language_names, constant=True)
+    languageCodes = Property(list, _get_language_codes, constant=True)
+    desktopMode = Property(str, _get_desktop_mode, notify=desktopModeChanged)
+    desktopModeIndex = Property(
+        int, _get_desktop_mode_index, notify=desktopModeChanged
+    )
+    version = Property(str, _get_version, constant=True)
+
+    @Slot(str)
+    def setLanguage(self, code: str) -> None:
+        if code not in i18n.LANGUAGE_CODES or code == self._language:
+            return
+        _log("setLanguage", code)
+        self._language = code
+        config = _load_config()
+        config["language"] = code
+        _save_config(config)
+        self.languageChanged.emit()
+        self.uiChanged.emit()
+        self._statusSet.emit(self._backend_text())
+
+    @Slot(str)
+    def setDesktopMode(self, mode: str) -> None:
+        if mode not in ("auto", "kde", "gnome") or mode == self._desktop_mode:
+            return
+        _log("setDesktopMode", mode)
+        self._desktop_mode = mode
+        config = _load_config()
+        config["desktop"] = mode
+        _save_config(config)
+        self.desktopModeChanged.emit()
+        self._set_status("st_restarting")
+        QTimer.singleShot(200, self.restartRequested.emit)
+
+    @Slot()
+    def restartApp(self) -> None:
+        self.restartRequested.emit()
+
 
     @Slot(bool)
     def setTrayAvailable(self, value: bool) -> None:
@@ -424,7 +564,7 @@ class Brightness(QObject):
             elif os.path.exists(path):
                 os.remove(path)
         except OSError as exc:
-            self._statusSet.emit(f"автозапуск: {exc}")
+            self._set_status("st_autostart_error", err=exc)
         state = os.path.exists(path)
         if state != self._autostart:
             self._autostart = state
@@ -480,6 +620,9 @@ class Brightness(QObject):
         _log("setDim", value)
         monitor.dim = value
         self.dimChanged.emit()
+        if self._is_gnome:
+            # В GNOME затемнение — гамма-LUT через colord, а не оверлей.
+            self._queue(monitor.key, "dim", value)
 
     @Slot(int)
     def selectMonitor(self, index: int) -> None:
@@ -503,6 +646,8 @@ class Brightness(QObject):
             monitor.contrast = monitor.contrast_default
             self._queue(monitor.key, "hw", 100)
             self._queue(monitor.key, "contrast", monitor.contrast_default)
+            if self._is_gnome:
+                self._queue(monitor.key, "dim", 0)
         self.hwChanged.emit()
         self.dimChanged.emit()
         self.contrastChanged.emit()
@@ -523,7 +668,7 @@ class Brightness(QObject):
     def refresh(self) -> None:
         """Повторно ищет мониторы (полезно после подключения кабеля)."""
         self._screens = self._collect_screens()
-        self._statusSet.emit("поиск монитора…")
+        self._set_status("st_searching")
 
         def run() -> None:
             try:
@@ -531,7 +676,7 @@ class Brightness(QObject):
                 self._detected.emit(items)
             except Exception as exc:  # noqa: BLE001
                 _log("probe failed", exc)
-                self._statusSet.emit("нет доступа к монитору")
+                self._set_status("st_no_access")
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -539,10 +684,13 @@ class Brightness(QObject):
     def restartPowerDevil(self) -> None:
         """Перезапускает plasma-powerdevil, если яркость залипла."""
         previous = self._status
-        self._statusSet.emit("перезапускаю PowerDevil…")
+        powerdevil_busy = True
+        self._set_status("st_powerdevil_restarting")
 
         def restore() -> None:
-            if self._status.startswith(("PowerDevil", "перезапускаю PowerDevil")):
+            nonlocal powerdevil_busy
+            if powerdevil_busy:
+                powerdevil_busy = False
                 self._statusSet.emit(previous)
 
         def run() -> None:
@@ -554,17 +702,17 @@ class Brightness(QObject):
                     timeout=20,
                 )
             except Exception as exc:  # noqa: BLE001 — показываем причину пользователю
-                self._statusSet.emit(f"PowerDevil: {exc}")
+                self._set_status("st_powerdevil", reason=exc)
                 return
             if res.returncode == 0:
-                self._statusSet.emit("PowerDevil перезапущен")
+                self._set_status("st_powerdevil_restarted")
             else:
                 lines = (res.stderr or res.stdout or "").strip().splitlines()
                 reason = lines[-1] if lines else f"код {res.returncode}"
-                self._statusSet.emit(f"PowerDevil: {reason}")
+                self._set_status("st_powerdevil", reason=reason)
 
         threading.Thread(target=run, daemon=True).start()
-        QTimer.singleShot(6000, restore)
+        QTimer.singleShot(22000, restore)
 
     # ---------- фоновая часть ----------
 
@@ -575,7 +723,7 @@ class Brightness(QObject):
             self._detected.emit(items)
         except Exception as exc:  # noqa: BLE001
             _log("probe failed", exc)
-            self._statusSet.emit("нет доступа к монитору")
+            self._set_status("st_no_access")
 
         while not self._quitting:
             self._wake.wait()
@@ -598,6 +746,8 @@ class Brightness(QObject):
                     self._apply_hw(monitor, value)
                 elif kind == "contrast":
                     self._apply_contrast(monitor, value)
+                elif kind == "dim":
+                    self._apply_dim(monitor, value)
 
     # ---------- поиск мониторов и бэкендов ----------
 
@@ -989,7 +1139,9 @@ class Brightness(QObject):
     @staticmethod
     def _is_our_icc(output: str, filename: str) -> bool:
         base = os.path.basename(filename or "")
-        return bool(re.match(rf"^{re.escape(output)}-\d+\.icc$", base))
+        return bool(re.match(
+            rf"^{re.escape(output)}-(?:\d+|\d+-\d+-[gk])\.icc$", base
+        ))
 
     def _colormgr_edid_profile(self, output: str) -> str:
         """Находит исходный EDID-профиль монитора в colord."""
@@ -1030,14 +1182,13 @@ class Brightness(QObject):
         r = self._colormgr_run(["get-profiles"])
         if not r or r.returncode != 0:
             return
-        pattern = re.compile(rf"^{re.escape(output)}-\d+\.icc$")
         for block in re.split(r"\n\s*\n", r.stdout or ""):
             pid = re.search(r"(?m)^Profile ID:\s*(\S+)", block)
             fname = re.search(r"(?m)^Filename:\s*(.+)$", block)
             if not pid or not fname:
                 continue
             filename = fname.group(1).strip()
-            if pattern.match(os.path.basename(filename)):
+            if self._is_our_icc(output, filename):
                 self._colormgr_run(["delete-profile", pid.group(1)])
                 self._remove_file(filename)
 
@@ -1218,9 +1369,9 @@ class Brightness(QObject):
             self._emit_backend(monitor)
             return
         if monitor.mode == "none" and not self._ddc:
-            self._applyFailed.emit("установите ddcutil для яркости монитора")
+            self._fail("err_need_ddcutil")
         else:
-            self._applyFailed.emit("не удалось изменить яркость")
+            self._fail("err_brightness")
 
     def _apply_kscreen_brightness(self, monitor: MonitorState, value: int) -> bool:
         if not monitor.output:
@@ -1275,27 +1426,43 @@ class Brightness(QObject):
                 return
             monitor.contrast_mode = "icc"
             monitor.ddc_failures += 1
-            self._applyFailed.emit("DDC/CI: контраст недоступен, включаю ICC")
+            self._fail("err_ddc_contrast")
 
+        dim = monitor.dim if self._is_gnome else 0
+        self._apply_icc_profile(monitor, value, dim)
+
+    def _apply_dim(self, monitor: MonitorState, value: int) -> None:
+        """Затемнение в GNOME — через гамма-LUT (VCGT), в KDE — оверлеем."""
+        if not self._is_gnome:
+            return
+        contrast = 100 if monitor.contrast_mode == "ddc" else monitor.contrast
+        self._apply_icc_profile(monitor, contrast, value)
+
+    def _apply_icc_profile(self, monitor: MonitorState, contrast: int,
+                           dim: int) -> None:
         if not monitor.output:
-            self._applyFailed.emit("контраст недоступен")
+            self._fail("err_contrast_unavailable")
             return
         if self._is_gnome and not self._colormgr:
-            self._applyFailed.emit("ICC в GNOME требует colord (colormgr)")
+            self._fail("err_colord")
             return
         if not self._icc.available:
-            self._applyFailed.emit("ICC-профиль недоступен (нет liblcms2)")
+            self._fail("err_lcms")
             return
-        if value >= 100:
+        if contrast >= 100 and dim <= 0:
             self._restore_icc(monitor)
             self._emit_backend(monitor)
             return
 
-        path = self._icc.build(monitor.output, value)
+        path = self._icc.build(
+            monitor.output, contrast, dim, gnome=self._is_gnome,
+        )
         if not path:
-            self._applyFailed.emit("не удалось создать ICC-профиль")
+            self._fail("err_icc_build")
             return
         if self._is_gnome:
+            if monitor.icc_path == path and monitor.icc_profile_id:
+                return
             applied = self._gnome_set_icc(monitor, path)
         else:
             applied = self._kscreen_set_icc(monitor.output, path)
@@ -1307,7 +1474,7 @@ class Brightness(QObject):
             self._emit_backend(monitor)
         else:
             self._icc.remove(path)
-            self._applyFailed.emit("не удалось применить ICC-профиль")
+            self._fail("err_icc_apply")
 
     def _kscreen_set_icc(self, output: str, path: str) -> bool:
         if not path:
@@ -1378,19 +1545,26 @@ class Brightness(QObject):
     def _backend_text(self) -> str:
         monitor = self._current()
         if monitor is None:
-            return "поиск монитора…"
+            return self._t("st_searching")
         if monitor.mode == "ddc":
-            text = "DDC/CI" if monitor.contrast_mode == "ddc" else "DDC/CI + ICC"
+            text = (
+                self._t("st_ddc")
+                if monitor.contrast_mode == "ddc"
+                else self._t("st_ddc_icc")
+            )
         elif monitor.mode == "gnome":
-            text = "GNOME"
+            text = self._t("st_gnome")
         elif monitor.mode == "backlight":
-            text = "Backlight"
+            text = self._t("st_backlight")
         elif monitor.mode == "none":
-            text = "нужен ddcutil" if not self._ddc else "нет DDC/CI"
+            text = (
+                self._t("st_need_ddcutil") if not self._ddc
+                else self._t("st_no_ddc")
+            )
         else:
-            text = "KWin"
+            text = self._t("st_kwin")
         if len(self._monitors) > 1:
-            text += f" · {len(self._monitors)} мон."
+            text += self._t("st_monitors", n=len(self._monitors))
         return text
 
     def _emit_backend(self, monitor: MonitorState) -> None:
@@ -1413,9 +1587,9 @@ class Brightness(QObject):
     def _on_detected(self, items: list) -> None:
         if not items:
             if self._is_gnome and not self._ddc:
-                self._statusSet.emit("монитор не найден · установите ddcutil")
+                self._set_status("st_not_found_ddc")
             else:
-                self._statusSet.emit("монитор не найден")
+                self._set_status("st_not_found")
             return
 
         current_key = self._current().key if self._current() else ""
@@ -1455,6 +1629,17 @@ class Brightness(QObject):
             prev = old_by_key.get(monitor.key)
             if prev is not None:
                 monitor.dim = prev.dim
+                # контраст и ICC-состояние тоже переживают обновление списка,
+                # иначе профиль останется в colord, а приложение о нём забудет
+                monitor.contrast = prev.contrast
+                monitor.contrast_mode = prev.contrast_mode
+                monitor.icc_path = prev.icc_path
+                monitor.icc_file = prev.icc_file
+                monitor.icc_profile_id = prev.icc_profile_id
+                monitor.colord_device = prev.colord_device
+                monitor.original_profile_id = prev.original_profile_id
+                monitor.ddc_failures = prev.ddc_failures
+                monitor.ddc_broken = prev.ddc_broken
             elif old is not None and old.mode is None and self._touched:
                 monitor.dim = old.dim
         # команды, отданные до определения монитора (CLI при старте)
@@ -1499,12 +1684,15 @@ class AyatanaTray:
     библиотеку, которую Plasma поддерживает нативно.
     """
 
-    def __init__(self, on_show, on_reset, on_quit) -> None:
+    def __init__(self, on_show, on_reset, on_quit, labels=None) -> None:
         import gi
 
         gi.require_version("Gtk", "3.0")
         gi.require_version("AyatanaAppIndicator3", "0.1")
         from gi.repository import AyatanaAppIndicator3, GLib, Gtk
+
+        labels = labels or {}
+        title = labels.get("title", "Brightness+")
 
         self._indicator = AyatanaAppIndicator3.Indicator.new(
             APP_ID,
@@ -1512,22 +1700,23 @@ class AyatanaTray:
             AyatanaAppIndicator3.IndicatorCategory.APPLICATION_STATUS,
         )
         self._indicator.set_status(AyatanaAppIndicator3.IndicatorStatus.ACTIVE)
-        self._indicator.set_title("Яркость+")
+        self._indicator.set_title(title)
 
         menu = Gtk.Menu()
-        self._info = Gtk.MenuItem(label="Яркость+")
+        self._info = Gtk.MenuItem(label=title)
         self._info.set_sensitive(False)
         menu.append(self._info)
         menu.append(Gtk.SeparatorMenuItem())
 
-        def add(label: str, callback) -> None:
+        def add(label: str, callback) -> object:
             entry = Gtk.MenuItem(label=label)
             entry.connect("activate", lambda _w: callback())
             menu.append(entry)
+            return entry
 
-        add("Открыть", on_show)
-        add("Сброс", on_reset)
-        add("Выход", on_quit)
+        self._open_item = add(labels.get("open", "Open"), on_show)
+        self._reset_item = add(labels.get("reset", "Reset"), on_reset)
+        self._quit_item = add(labels.get("quit", "Quit"), on_quit)
 
         menu.show_all()
         self._menu = menu
@@ -1547,6 +1736,16 @@ class AyatanaTray:
                 return
             self._glib.iteration(False)
 
+    def set_labels(self, labels: dict) -> None:
+        try:
+            self._indicator.set_title(labels.get("title", "Brightness+"))
+            self._info.set_label(labels.get("title", "Brightness+"))
+            self._open_item.set_label(labels.get("open", "Open"))
+            self._reset_item.set_label(labels.get("reset", "Reset"))
+            self._quit_item.set_label(labels.get("quit", "Quit"))
+        except Exception:
+            pass
+
     def set_text(self, text: str) -> None:
         try:
             self._indicator.set_title(text)
@@ -1563,9 +1762,16 @@ def main() -> int:
     QQuickWindow.setDefaultAlphaBuffer(True)
     QGuiApplication.setDesktopFileName(APP_ID)
 
+    config = _load_config()
+    desktop_mode = str(config.get("desktop") or "auto")
+    language = str(config.get("language") or "")
+    if language not in i18n.LANGUAGE_CODES:
+        language = i18n.detect_language()
+    app_title = i18n.translate(language, "app_title")
+
     app = QGuiApplication(sys.argv)
-    app.setApplicationName("Яркость+")
-    app.setApplicationDisplayName("Яркость+")
+    app.setApplicationName(app_title)
+    app.setApplicationDisplayName(app_title)
     app.setOrganizationName("brightness-plus")
     app.setQuitOnLastWindowClosed(True)
 
@@ -1583,7 +1789,7 @@ def main() -> int:
         return 0
 
     screens = Brightness._collect_screens()
-    backend = Brightness(screens)
+    backend = Brightness(screens, desktop_mode=desktop_mode, language=language)
 
     engine = QQmlApplicationEngine()
 
@@ -1609,13 +1815,10 @@ def main() -> int:
     # ---------- программное затемнение: по одному слою на экран ----------
     overlay_component = None
     overlay_layer_shell = False
-    # На GNOME сначала пробуем полноэкранное окно: layer-shell-qt может быть
-    # установлен, но Mutter не умеет zwlr_layer_shell.
-    qml_names = (
-        ("OverlayGnome.qml", "Overlay.qml")
-        if backend.isGnome
-        else ("Overlay.qml", "OverlayGnome.qml")
-    )
+    # В GNOME затемнение делается гамма-LUT через colord: Mutter не умеет
+    # zwlr_layer_shell, а обычное полноэкранное окно может оказаться под
+    # другими окнами и не давать видимого эффекта.
+    qml_names = () if backend.isGnome else ("Overlay.qml", "OverlayGnome.qml")
     for qml_name in qml_names:
         component = QQmlComponent(engine, os.path.join(HERE, qml_name))
         if component.isReady():
@@ -1624,6 +1827,8 @@ def main() -> int:
             _log("overlay:", qml_name)
             break
         _log("overlay", qml_name, "недоступен:", component.errorString())
+    if backend.isGnome:
+        _log("overlay: выключен в GNOME, затемнение через VCGT")
     overlays = []  # (имя экрана, элемент)
 
     def update_overlays() -> None:
@@ -1704,9 +1909,23 @@ def main() -> int:
         app.quit()
 
     # ---------- трей ----------
+    def tray_labels() -> dict:
+        def tr(key: str) -> str:
+            return i18n.translate(backend.language, key)
+        return {
+            "title": tr("app_title"),
+            "open": tr("tray_open"),
+            "reset": tr("tray_reset"),
+            "quit": tr("tray_quit"),
+            "contrast": tr("tray_contrast"),
+            "dim": tr("tray_dim"),
+        }
+
     tray = None
     try:
-        tray = AyatanaTray(show_window, backend.reset, quit_app)
+        tray = AyatanaTray(
+            show_window, backend.reset, quit_app, tray_labels()
+        )
     except Exception as exc:
         _log("трей недоступен:", exc)
 
@@ -1715,19 +1934,37 @@ def main() -> int:
         app.setQuitOnLastWindowClosed(False)
 
         def update_tray() -> None:
+            labels = tray_labels()
+            tray.set_labels(labels)
             name = backend.monitor
-            prefix = f"Яркость+ · {name} · " if name else "Яркость+ · "
+            prefix = f"{labels['title']} · {name} · " if name else (
+                f"{labels['title']} · "
+            )
             tray.set_text(
                 prefix
-                + f"{backend.hw}% · контраст {backend.contrast}%"
-                + f" · затемнение {backend.dim}%"
+                + f"{backend.hw}% · {labels['contrast']} {backend.contrast}%"
+                + f" · {labels['dim']} {backend.dim}%"
             )
 
-        backend.hwChanged.connect(update_tray)
-        backend.dimChanged.connect(update_tray)
-        backend.contrastChanged.connect(update_tray)
-        backend.monitorChanged.connect(update_tray)
-        backend.monitorsChanged.connect(update_tray)
+        def update_tray_text() -> None:
+            name = backend.monitor
+            title = i18n.translate(backend.language, "app_title")
+            prefix = f"{title} · {name} · " if name else f"{title} · "
+            tray.set_text(
+                prefix
+                + f"{backend.hw}% · "
+                + f"{i18n.translate(backend.language, 'tray_contrast')} "
+                + f"{backend.contrast}% · "
+                + f"{i18n.translate(backend.language, 'tray_dim')} "
+                + f"{backend.dim}%"
+            )
+
+        backend.hwChanged.connect(update_tray_text)
+        backend.dimChanged.connect(update_tray_text)
+        backend.contrastChanged.connect(update_tray_text)
+        backend.monitorChanged.connect(update_tray_text)
+        backend.monitorsChanged.connect(update_tray_text)
+        backend.languageChanged.connect(update_tray)
         update_tray()
 
     # ---------- команды ----------
@@ -1759,6 +1996,10 @@ def main() -> int:
                 backend.restartPowerDevil()
             elif name in ("refresh", "reprobe"):
                 backend.refresh()
+            elif name == "lang" and len(parts) > 1:
+                backend.setLanguage(parts[1])
+            elif name == "desktop" and len(parts) > 1:
+                backend.setDesktopMode(parts[1])
             elif name == "hide":
                 window.hide()
             elif name == "quit":
@@ -1789,11 +2030,32 @@ def main() -> int:
 
     server.newConnection.connect(on_new_connection)
 
+    def restart_app() -> None:
+        """Перезапускает приложение после смены режима рабочего стола."""
+        _log("restart requested")
+        backend.cleanup()
+        try:
+            server.close()
+            QLocalServer.removeServer(socket_name)
+        except Exception:
+            pass
+        try:
+            os.execv(
+                sys.executable,
+                [sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:],
+            )
+        except OSError as exc:
+            _log("restart failed:", exc)
+            backend.setAllowClose(True)
+            app.quit()
+
+    backend.restartRequested.connect(restart_app)
+
     # ---------- стартовое состояние ----------
     auto_hide = bool(command) and command.split()[0].lower() in (
         "set", "contrast", "dim", "up", "down", "brighter", "darker", "reset",
         "monitor", "powerdevil", "kick", "refresh", "reprobe", "hide", "quit",
-        "autostart",
+        "autostart", "lang", "desktop",
     )
     if not auto_hide:
         show_window()

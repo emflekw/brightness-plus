@@ -91,10 +91,10 @@ de aplicaciones. Asegúrate de que `~/.local/bin` esté en el `PATH`.
 
 En las [releases](https://github.com/emflekw/brightness-plus/releases) hay paquetes ya compilados:
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — archivo portable: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — archivo portable: `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 Las sumas de comprobación están en `SHA256SUMS`.
 
@@ -145,7 +145,7 @@ brightness-plus quit       # salir
 
 * Solo Wayland: KDE Plasma 6 o GNOME.
 * En GNOME, el brillo de monitores externos necesita `ddcutil`. Sin él, la atenuación sigue funcionando.
-* La capa de atenuación de GNOME es una ventana a pantalla completa, así que el selector de ventanas puede mostrarla brevemente mientras está activa.
+* **El contraste por software puede causar artefactos en algunos monitores.** En paneles LG y similares, reducir el contraste mediante la curva ICC/VCGT puede producir bandas o una imagen lavada; 100 % es el valor seguro.
 * La calidad y disponibilidad de DDC/CI dependen del monitor, el cable y el puerto.
 * El contraste por software en portátiles es una curva ICC: solo actúa mientras KWin aplica el perfil de color y no cambia la retroiluminación física del panel. En pantallas HDR el comportamiento puede ser distinto.
 * Probado en Arch Linux / CachyOS con KDE Plasma 6 y GNOME Wayland, incluidos dos monitores. Otras distribuciones se compilan desde las mismas fuentes, pero el autor no las ha probado: una persona con IA no puede probar físicamente todas las distribuciones.

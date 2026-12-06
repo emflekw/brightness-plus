@@ -91,10 +91,10 @@ cd brightness-plus
 
 [リリース](https://github.com/emflekw/brightness-plus/releases) にビルド済みパッケージがあります：
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — ポータブルアーカイブ：`tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — ポータブルアーカイブ：`tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 チェックサムは `SHA256SUMS` にあります。
 
@@ -145,7 +145,7 @@ brightness-plus quit       # 終了
 
 * Wayland のみ対応：KDE Plasma 6 または GNOME。
 * GNOME で外付けモニターの輝度を変えるには `ddcutil` が必要です。なくても暗転は使えます。
-* GNOME の暗転レイヤーは全画面ウィンドウなので、暗転中はウィンドウ切り替えに一瞬表示されることがあります。
+* **ソフトウェアのコントラストは一部のモニターでアーティファクトを起こすことがあります。** LG などのパネルでは ICC/VCGT カーブでコントラストを下げると縞や白っぽい画像になる場合があります。100% が安全です。
 * DDC/CI の品質と可用性はモニター、ケーブル、ポートに依存します。
 * ノート PC のソフトウェアコントラストは ICC カーブです。KWin がカラープロファイルを適用している間だけ有効で、パネルの物理的なバックライトは変わりません。HDR 画面では動作が異なる場合があります。
 * Arch Linux / CachyOS の KDE Plasma 6 と GNOME Wayland で、2 台のモニターを含めてテスト済みです。他のディストリビューションは同じソースからビルドされますが、作者によるテストはありません——一人と AI ではすべてのディストリビューションを実際に試すことはできません。

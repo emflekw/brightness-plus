@@ -91,10 +91,10 @@ cd brightness-plus
 
 У [релізах](https://github.com/emflekw/brightness-plus/releases) є готові збірки:
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — переносний архів: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — переносний архів: `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 Контрольні суми — у `SHA256SUMS`.
 
@@ -145,7 +145,7 @@ brightness-plus quit       # вийти
 
 * Лише Wayland: KDE Plasma 6 або GNOME.
 * У GNOME для яскравості зовнішніх моніторів потрібен `ddcutil`. Без нього затемнення все одно працює.
-* Затемнення в GNOME — повноекранне вікно, тому перемикач вікон може ненадовго показати його, поки затемнення активне.
+* **Програмний контраст може давати артефакти на деяких моніторах.** На LG та подібних матрицях зниження контрасту через ICC/VCGT може давати смуги або «вимиту» картинку; 100 % — безпечне значення.
 * Якість і доступність DDC/CI залежать від монітора, кабелю й порту.
 * Програмний контраст на ноутбуці — це ICC-крива: він діє, доки KWin застосовує кольоровий профіль, і не змінює фізичне підсвічування матриці. На HDR-екранах поведінка може відрізнятися.
 * Перевірено на Arch Linux / CachyOS з KDE Plasma 6 і GNOME Wayland, зокрема з двома моніторами. Інші дистрибутиви збираються з тих самих джерел, але автор їх не тестував — одна людина зі ШІ фізично не може перевірити всі дистрибутиви.

@@ -96,10 +96,10 @@ cd brightness-plus
 
 В [релизах](https://github.com/emflekw/brightness-plus/releases) лежат готовые байты, чтоб ты не мучился с бубном:
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — переносимый архив: `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 Контрольные суммы — в `SHA256SUMS`, чтобы никто не подсунул тебе левый `.deb` с духами.
 
@@ -150,7 +150,7 @@ brightness-plus quit       # выйти
 
 * Только Wayland: KDE Plasma 6 или GNOME.
 * В GNOME для яркости внешнего монитора нужен `ddcutil` — у Mutter нет своего API. Без него затемнение всё равно колдует.
-* Затемнение в GNOME — полноэкранное окно, поэтому переключатель окон может ненадолго его показать, пока тьма активна.
+* **Програмна контрастність може артефачити на деяких моніторах.** На LG та подібних матрицях зниження контрасту через ICC/VCGT може давати смуги або «вимиту» картинку; 100 % — то святе.
 * Качество и доступность DDC/CI зависят от монитора, кабеля и порта — как урожай от погоды.
 * Программный контраст на ноуте — это ICC-кривая: работает, пока KWin применяет цветовой профиль, и физическую подсветку матрицы не меняет. На HDR-экранах может вести себя иначе — духи не договаривают.
 * Проверено на Arch Linux / CachyOS с KDE Plasma 6 и GNOME Wayland, в том числе с двумя мониторами. Остальные дистрибутивы собираются из тех же исходников, но автором не тестировались — один человек с ИИ физически не может проверить все дистрибутивы.

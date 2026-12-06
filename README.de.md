@@ -91,10 +91,10 @@ im Anwendungsmenü hinzu. `~/.local/bin` muss im `PATH` liegen.
 
 In den [Releases](https://github.com/emflekw/brightness-plus/releases) liegen fertige Pakete:
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — portables Archiv: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — portables Archiv: `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 Prüfsummen stehen in `SHA256SUMS`.
 
@@ -145,7 +145,7 @@ brightness-plus quit       # beenden
 
 * Nur Wayland: KDE Plasma 6 oder GNOME.
 * Unter GNOME benötigt die Helligkeit externer Monitore `ddcutil`. Ohne es funktioniert das Abdunkeln weiterhin.
-* Die GNOME-Abdunkelung ist ein Vollbildfenster, daher kann die Fensterübersicht sie während des Abdunkelns kurz anzeigen.
+* **Software-Kontrast kann auf manchen Monitoren Artefakte verursachen.** Bei LG und ähnlichen Panels kann eine Kontrastreduzierung über die ICC/VCGT-Kurve Streifen oder ein ausgewaschenes Bild erzeugen; 100 % ist dort der sichere Wert.
 * Qualität und Verfügbarkeit von DDC/CI hängen von Monitor, Kabel und Anschluss ab.
 * Der softwarebasierte Kontrast auf Notebooks ist eine ICC-Kurve: Er wirkt nur, solange KWin das Farbprofil anwendet, und ändert nicht die physische Hintergrundbeleuchtung des Panels. Bei HDR-Bildschirmen kann das Verhalten abweichen.
 * Getestet auf Arch Linux / CachyOS mit KDE Plasma 6 und GNOME Wayland, auch mit zwei Monitoren. Andere Distributionen werden aus denselben Quellen gebaut, aber vom Autor nicht getestet — eine Person mit KI kann nicht jede Distribution physisch testen.

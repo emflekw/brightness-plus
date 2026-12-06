@@ -91,10 +91,10 @@ menu des applications. Assurez-vous que `~/.local/bin` est dans le `PATH`.
 
 Des paquets précompilés sont disponibles dans les [releases](https://github.com/emflekw/brightness-plus/releases) :
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu : `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE : `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux : `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — archive portable : `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu : `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE : `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux : `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — archive portable : `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 Les sommes de contrôle sont dans `SHA256SUMS`.
 
@@ -145,7 +145,7 @@ brightness-plus quit       # quitter
 
 * Uniquement Wayland : KDE Plasma 6 ou GNOME.
 * Sous GNOME, la luminosité des moniteurs externes nécessite `ddcutil`. Sans lui, l'assombrissement fonctionne toujours.
-* Le calque d'assombrissement GNOME est une fenêtre plein écran : le sélecteur de fenêtres peut donc l'afficher brièvement pendant l'assombrissement.
+* **Le contraste logiciel peut créer des artefacts sur certains moniteurs.** Sur les dalles LG et similaires, réduire le contraste via la courbe ICC/VCGT peut produire des bandes ou une image délavée ; 100 % est la valeur sûre.
 * La qualité et la disponibilité du DDC/CI dépendent du moniteur, du câble et du port.
 * Le contraste logiciel sur portable est une courbe ICC : il n'agit que tant que KWin applique le profil de couleur et ne change pas le rétroéclairage physique de la dalle. Sur les écrans HDR, le comportement peut différer.
 * Testé sur Arch Linux / CachyOS avec KDE Plasma 6 et GNOME Wayland, y compris avec deux moniteurs. Les autres distributions sont construites à partir des mêmes sources mais ne sont pas testées par l'auteur — une seule personne avec une IA ne peut pas tester physiquement toutes les distributions.

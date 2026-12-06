@@ -13,13 +13,13 @@ ApplicationWindow {
     maximumWidth: 400
     minimumHeight: 640
     maximumHeight: 640
-    title: "Яркость+"
+    title: backend.ui.app_title
     color: palette.window
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 16
-        spacing: 16
+        spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
@@ -52,7 +52,7 @@ ApplicationWindow {
                 spacing: 2
 
                 Label {
-                    text: "Яркость+"
+                    text: backend.ui.app_title
                     font.bold: true
                     font.pointSize: 14
                 }
@@ -76,190 +76,305 @@ ApplicationWindow {
             }
         }
 
-        ColumnLayout {
+        TabBar {
+            id: tabs
             Layout.fillWidth: true
-            spacing: 4
 
-            RowLayout {
+            TabButton { text: backend.ui.tab_controls }
+            TabButton { text: backend.ui.tab_settings }
+        }
+
+        StackLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            currentIndex: tabs.currentIndex
+
+            // ---------- вкладка «Управление» ----------
+            ColumnLayout {
                 Layout.fillWidth: true
-                Label { text: "Яркость монитора" }
-                Item { Layout.fillWidth: true }
+                spacing: 10
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: backend.ui.brightness }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: backend.hw + "%"
+                            font.bold: true
+                        }
+                    }
+
+                    Slider {
+                        id: hwSlider
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        value: backend.hw
+                        onMoved: backend.setHw(Math.round(value))
+                    }
+
+                    Connections {
+                        target: backend
+                        function onHwChanged() {
+                            if (!hwSlider.pressed)
+                                hwSlider.value = backend.hw
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: backend.ui.dim }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: backend.dim + "%"
+                            font.bold: true
+                        }
+                    }
+
+                    Slider {
+                        id: dimSlider
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 90
+                        stepSize: 1
+                        value: backend.dim
+                        onMoved: backend.setDim(Math.round(value))
+                    }
+
+                    Connections {
+                        target: backend
+                        function onDimChanged() {
+                            if (!dimSlider.pressed)
+                                dimSlider.value = backend.dim
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: backend.ui.dim_hint
+                        opacity: 0.55
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: backend.ui.contrast }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: backend.contrast + "%"
+                            font.bold: true
+                        }
+                    }
+
+                    Slider {
+                        id: contrastSlider
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        value: backend.contrast
+                        onMoved: backend.setContrast(Math.round(value))
+                    }
+
+                    Connections {
+                        target: backend
+                        function onContrastChanged() {
+                            if (!contrastSlider.pressed)
+                                contrastSlider.value = backend.contrast
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: backend.ui.contrast_hint
+                        opacity: 0.55
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: backend.ui.contrast_warning
+                        color: "#c47f00"
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Button {
+                        text: backend.ui.reset
+                        onClicked: backend.reset()
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Label {
+                        text: backend.status
+                        opacity: 0.55
+                        font.pointSize: 8
+                        elide: Text.ElideRight
+                        Layout.maximumWidth: 240
+                    }
+                }
+            }
+
+            // ---------- вкладка «Настройки» ----------
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Label {
+                        text: backend.ui.language
+                        font.bold: true
+                    }
+
+                    ComboBox {
+                        id: languageCombo
+                        Layout.fillWidth: true
+                        model: backend.languageNames
+                        Component.onCompleted: currentIndex = backend.languageIndex
+                        onActivated: backend.setLanguage(backend.languageCodes[currentIndex])
+                    }
+
+                    Connections {
+                        target: backend
+                        function onLanguageChanged() {
+                            languageCombo.currentIndex = backend.languageIndex
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Label {
+                        text: backend.ui.desktop_mode
+                        font.bold: true
+                    }
+
+                    ComboBox {
+                        id: modeCombo
+                        Layout.fillWidth: true
+                        model: [
+                            backend.ui.mode_auto,
+                            backend.ui.mode_kde,
+                            backend.ui.mode_gnome
+                        ]
+                        Component.onCompleted: currentIndex = backend.desktopModeIndex
+                        onActivated: backend.setDesktopMode(
+                            ["auto", "kde", "gnome"][currentIndex]
+                        )
+                    }
+
+                    Connections {
+                        target: backend
+                        function onDesktopModeChanged() {
+                            modeCombo.currentIndex = backend.desktopModeIndex
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: backend.ui.mode_hint
+                        opacity: 0.55
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Button {
+                    Layout.fillWidth: true
+                    text: backend.ui.restart_app
+                    icon.name: "view-refresh"
+                    onClicked: backend.restartApp()
+                }
+
+                CheckBox {
+                    id: autostartCheck
+                    Layout.fillWidth: true
+                    text: backend.ui.autostart
+                    checked: backend.autostart
+                    onToggled: backend.setAutostart(checked)
+
+                    Connections {
+                        target: backend
+                        function onAutostartChanged() {
+                            autostartCheck.checked = backend.autostart
+                        }
+                    }
+                }
+
+                Button {
+                    visible: backend.isKde
+                    Layout.fillWidth: true
+                    text: backend.ui.restart_powerdevil
+                    icon.name: "view-refresh"
+                    onClicked: backend.restartPowerDevil()
+                }
+
                 Label {
-                    text: backend.hw + "%"
-                    font.bold: true
+                    visible: backend.isKde
+                    Layout.fillWidth: true
+                    text: backend.ui.powerdevil_hint
+                    opacity: 0.55
+                    font.pointSize: 8
+                    wrapMode: Text.WordWrap
                 }
-            }
 
-            Slider {
-                id: hwSlider
-                Layout.fillWidth: true
-                from: 0
-                to: 100
-                stepSize: 1
-                value: backend.hw
-                onMoved: backend.setHw(Math.round(value))
-            }
-
-            Connections {
-                target: backend
-                function onHwChanged() {
-                    if (!hwSlider.pressed)
-                        hwSlider.value = backend.hw
+                Button {
+                    visible: backend.isGnome
+                    Layout.fillWidth: true
+                    text: backend.ui.refresh_monitors
+                    icon.name: "view-refresh"
+                    onClicked: backend.refresh()
                 }
-            }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            RowLayout {
-                Layout.fillWidth: true
-                Label { text: "Доп. затемнение" }
-                Item { Layout.fillWidth: true }
                 Label {
-                    text: backend.dim + "%"
-                    font.bold: true
+                    visible: backend.isGnome && !backend.ddcAvailable
+                    Layout.fillWidth: true
+                    text: backend.ui.ddc_hint
+                    opacity: 0.55
+                    font.pointSize: 8
+                    wrapMode: Text.WordWrap
                 }
-            }
 
-            Slider {
-                id: dimSlider
-                Layout.fillWidth: true
-                from: 0
-                to: 90
-                stepSize: 1
-                value: backend.dim
-                onMoved: backend.setDim(Math.round(value))
-            }
+                Item { Layout.fillHeight: true }
 
-            Connections {
-                target: backend
-                function onDimChanged() {
-                    if (!dimSlider.pressed)
-                        dimSlider.value = backend.dim
-                }
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: "Затемняет сильнее, чем минимальная яркость монитора."
-                opacity: 0.55
-                font.pointSize: 8
-                wrapMode: Text.WordWrap
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            RowLayout {
-                Layout.fillWidth: true
-                Label { text: "Контрастность" }
-                Item { Layout.fillWidth: true }
                 Label {
-                    text: backend.contrast + "%"
-                    font.bold: true
+                    Layout.fillWidth: true
+                    text: backend.ui.version.replace("{version}", backend.version)
+                    opacity: 0.55
+                    font.pointSize: 8
+                    horizontalAlignment: Text.AlignRight
                 }
             }
-
-            Slider {
-                id: contrastSlider
-                Layout.fillWidth: true
-                from: 0
-                to: 100
-                stepSize: 1
-                value: backend.contrast
-                onMoved: backend.setContrast(Math.round(value))
-            }
-
-            Connections {
-                target: backend
-                function onContrastChanged() {
-                    if (!contrastSlider.pressed)
-                        contrastSlider.value = backend.contrast
-                }
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: "Внешний монитор — DDC/CI (VCP 12), встроенный — программная ICC-кривая. «Сброс» возвращает исходный контраст."
-                opacity: 0.55
-                font.pointSize: 8
-                wrapMode: Text.WordWrap
-            }
-        }
-
-        Item { Layout.fillHeight: true }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            Button {
-                text: "Сброс"
-                onClicked: backend.reset()
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Label {
-                text: backend.status
-                opacity: 0.55
-                font.pointSize: 8
-                elide: Text.ElideRight
-                Layout.maximumWidth: 240
-            }
-        }
-
-        CheckBox {
-            id: autostartCheck
-            Layout.fillWidth: true
-            text: "Автозапуск при входе в систему"
-            checked: backend.autostart
-            onToggled: backend.setAutostart(checked)
-
-            Connections {
-                target: backend
-                function onAutostartChanged() {
-                    autostartCheck.checked = backend.autostart
-                }
-            }
-        }
-
-        Button {
-            visible: backend.isKde
-            Layout.fillWidth: true
-            text: "Перезапустить PowerDevil"
-            icon.name: "view-refresh"
-            onClicked: backend.restartPowerDevil()
-        }
-
-        Label {
-            visible: backend.isKde
-            Layout.fillWidth: true
-            text: "Если яркость «залипла» или KDE её сбросил: systemctl --user restart plasma-powerdevil.service"
-            opacity: 0.55
-            font.pointSize: 8
-            wrapMode: Text.WordWrap
-        }
-
-        Button {
-            visible: backend.isGnome
-            Layout.fillWidth: true
-            text: "Обновить список мониторов"
-            icon.name: "view-refresh"
-            onClicked: backend.refresh()
-        }
-
-        Label {
-            visible: backend.isGnome && !backend.ddcAvailable
-            Layout.fillWidth: true
-            text: "Для яркости внешних мониторов установите ddcutil: sudo pacman -S ddcutil (Arch/CachyOS) или sudo apt install ddcutil (Debian/Ubuntu)."
-            opacity: 0.55
-            font.pointSize: 8
-            wrapMode: Text.WordWrap
         }
     }
 

@@ -91,10 +91,10 @@ menu de aplicativos. Certifique-se de que `~/.local/bin` esteja no `PATH`.
 
 Nas [releases](https://github.com/emflekw/brightness-plus/releases) há pacotes já compilados:
 
-* `Brightness_1.2.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.0_all.deb`
-* `Brightness-1.2.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.0-1.noarch.rpm`
-* `brightness-plus-1.2.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.0-1-any.pkg.tar.zst`
-* `Brightness-1.2.0.tar.gz` — arquivo portátil: `tar -xzf Brightness-1.2.0.tar.gz && cd brightness-plus-1.2.0 && ./install.sh`
+* `Brightness_1.2.1_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.2.1_all.deb`
+* `Brightness-1.2.1-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.2.1-1.noarch.rpm`
+* `brightness-plus-1.2.1-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.2.1-1-any.pkg.tar.zst`
+* `Brightness-1.2.1.tar.gz` — arquivo portátil: `tar -xzf Brightness-1.2.1.tar.gz && cd brightness-plus-1.2.1 && ./install.sh`
 
 As somas de verificação estão em `SHA256SUMS`.
 
@@ -145,7 +145,7 @@ brightness-plus quit       # sair
 
 * Apenas Wayland: KDE Plasma 6 ou GNOME.
 * No GNOME, o brilho de monitores externos exige `ddcutil`. Sem ele, o escurecimento continua funcionando.
-* A camada de escurecimento do GNOME é uma janela em tela cheia, então o seletor de janelas pode mostrá-la brevemente enquanto estiver ativa.
+* **O contraste por software pode causar artefatos em alguns monitores.** Em painéis LG e semelhantes, reduzir o contraste pela curva ICC/VCGT pode produzir faixas ou uma imagem lavada; 100% é o valor seguro.
 * A qualidade e a disponibilidade do DDC/CI dependem do monitor, do cabo e da porta.
 * O contraste por software em notebooks é uma curva ICC: só funciona enquanto o KWin aplica o perfil de cor e não altera o backlight físico do painel. Em telas HDR o comportamento pode ser diferente.
 * Testado no Arch Linux / CachyOS com KDE Plasma 6 e GNOME Wayland, incluindo dois monitores. Outras distribuições são compiladas a partir das mesmas fontes, mas não foram testadas pelo autor — uma pessoa com IA não consegue testar fisicamente todas as distribuições.

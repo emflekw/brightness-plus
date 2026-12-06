@@ -19,8 +19,8 @@ mkdir -p "$OUT" "$WORK/src/brightness-plus-$VERSION"
 
 # ---------- общий набор файлов ----------
 SRC="$WORK/src/brightness-plus-$VERSION"
-cp "$ROOT/brightness_plus.py" "$ROOT/Main.qml" "$ROOT/Overlay.qml" \
-    "$ROOT/OverlayGnome.qml" "$SRC/"
+cp "$ROOT/brightness_plus.py" "$ROOT/i18n.py" "$ROOT/Main.qml" \
+    "$ROOT/Overlay.qml" "$ROOT/OverlayGnome.qml" "$SRC/"
 cp "$ROOT/share/brightness-plus.svg" "$SRC/brightness-plus.svg"
 cp "$ROOT/install.sh" "$ROOT/uninstall.sh" "$ROOT/LICENSE" "$SRC/"
 cp "$ROOT"/README*.md "$SRC/"
@@ -30,6 +30,7 @@ cp -a "$ROOT/share" "$ROOT/packaging" "$ROOT/docs" "$SRC/"
 stage() {
     local root="$1"
     install -Dm644 "$ROOT/brightness_plus.py" "$root/usr/share/brightness-plus/brightness_plus.py"
+    install -Dm644 "$ROOT/i18n.py" "$root/usr/share/brightness-plus/i18n.py"
     install -Dm644 "$ROOT/Main.qml" "$root/usr/share/brightness-plus/Main.qml"
     install -Dm644 "$ROOT/Overlay.qml" "$root/usr/share/brightness-plus/Overlay.qml"
     install -Dm644 "$ROOT/OverlayGnome.qml" "$root/usr/share/brightness-plus/OverlayGnome.qml"
