@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtQuick.Window
 
 // Кроссплатформенный интерфейс без обязательной зависимости от Kirigami:
 // приложение должно запускаться и в KDE Plasma, и в GNOME.
@@ -8,15 +9,20 @@ ApplicationWindow {
     id: root
 
     width: 400
-    height: 640
+    // Высота по содержимому: окно не должно висеть пустым и не должно
+    // вылезать за экран на HiDPI (QT_SCALE_FACTOR=2 и т.п.).
+    readonly property int maxWindowHeight: Math.max(
+        300, Screen.desktopAvailableHeight - 48)
+    height: Math.min(contentLayout.implicitHeight + 32, maxWindowHeight)
     minimumWidth: 400
     maximumWidth: 400
-    minimumHeight: 640
-    maximumHeight: 640
+    minimumHeight: Math.min(300, maxWindowHeight)
+    maximumHeight: maxWindowHeight
     title: backend.ui.app_title
     color: palette.window
 
     ColumnLayout {
+        id: contentLayout
         anchors.fill: parent
         anchors.margins: 16
         spacing: 12
