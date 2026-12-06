@@ -1,43 +1,51 @@
-# Яркость+ (Brightness+)
+# Brightness+ (Яркость+)
 
-[English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · **Русский** · [Українська](README.uk.md) · [🤡 Рофлянский](README.rofl.md)
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [🤡 Рофлянский](README.rofl.md)
 
-> Сделано по приколу и навайбкожено с **DeepSeek V4.1 Flash**. Не воспринимайте слишком серьёзно 🙂
+> Made for fun and vibe-coded with **DeepSeek V4.1 Flash**. Don't take it too seriously 🙂
 
 ![vibe coded](https://img.shields.io/badge/vibe--coded-DeepSeek%20V4.1%20Flash-blueviolet)
 
-Лёгкая утилита яркости для **KDE Plasma 6 / Wayland** с тремя режимами:
+[![KDE Store](https://img.shields.io/badge/KDE%20Store-Brightness--Plus-blue)](https://store.kde.org/p/2383546) [![OpenDesktop](https://img.shields.io/badge/OpenDesktop-Brightness--Plus-blue)](https://www.opendesktop.org/p/2383546)
 
-* **яркость монитора** — 0–100 %: DDC/CI для внешних мониторов, KWin или подсветка (`/sys/class/backlight`, `brightnessctl`) для ноутбуков;
-* **дополнительное затемнение** — 0–90 % чёрным слоем поверх всех окон: экран можно сделать **темнее аппаратного минимума**;
-* **контрастность** — 0–100 %: DDC/CI (VCP 12) для внешних мониторов и программная ICC-кривая через KWin для ноутбуков и экранов без DDC/CI.
+A lightweight brightness utility for **KDE Plasma 6 / Wayland** with three modes:
 
-Настройки — свои у каждого монитора: выберите его в списке в окне.
+* **monitor brightness** — 0–100 %: DDC/CI for external monitors, KWin or the backlight (`/sys/class/backlight`, `brightnessctl`) for laptops;
+* **extra dimming** — a 0–90 % black overlay on top of all windows: you can go **below the hardware minimum**;
+* **contrast** — 0–100 %: DDC/CI (VCP 12) for external monitors and a software ICC curve via KWin for laptops and screens without DDC/CI.
 
-Слой рисуется через `zwlr_layer_shell_v1` (`LayerOverlay`), полностью прозрачен для мыши и клавиатуры и работает поверх обычных и полноэкранных окон. KDE рисует его без перехвата ввода, клики проходят сквозь.
+Settings are per monitor: pick one in the list in the window.
 
-![Скриншот](docs/screenshot.png)
+The overlay is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), is fully transparent to mouse and keyboard, and works above regular and fullscreen windows. KDE draws it without capturing input, so clicks pass through.
 
-## Возможности
+![Screenshot](docs/screenshot.png)
 
-* Ползунки яркости монитора, контрастности и затемнения, кнопка «Сброс», индикатор активного бэкенда (DDC/CI, KWin или Backlight).
-* Несколько мониторов: у каждого свои яркость, контраст и затемнение; выбор монитора в окне.
-* Кнопка «Перезапустить PowerDevil» — если яркость «залипла» или KDE её сбросил.
-* Иконка в системном лотке: «Открыть», «Сброс», «Выход», текущие значения в заголовке.
-* Закрытие окна прячет его в лоток, приложение продолжает работать.
-* Один экземпляр: повторный запуск передаёт команду уже работающему процессу.
-* Галочка «Автозапуск при входе в систему» — приложение стартует свёрнутым в лоток. Окно фиксированного размера: развернуть на весь экран нельзя.
-* CLI-команды — удобно повесить на глобальные горячие клавиши.
-* Без root, без патчей KDE и без фоновых эффектов композитора. В покое — 0 % CPU.
+| Light theme | Dark theme |
+| --- | --- |
+| ![Light theme](docs/screenshot-light.png) | ![Dark theme](docs/screenshot-dark.png) |
 
-## Требования
+![Extra dimming: 0% vs 45%](docs/dimming-demo.png)
 
-* KDE Plasma 6, сессия **Wayland** (на X11 слой не работает);
-* `ddcutil` — для внешних мониторов по DDC/CI (не обязателен: без него используются KWin и подсветка);
-* `brightnessctl` — необязательный, для подсветки ноутбука;
+## Features
+
+* Sliders for monitor brightness, contrast, and dimming, a «Reset» button, and an active-backend indicator (DDC/CI, KWin, or Backlight).
+* Multiple monitors: each one has its own brightness, contrast, and dimming; choose a monitor in the window.
+* A «Restart PowerDevil» button — for when brightness gets stuck or KDE resets it.
+* System tray icon: «Open», «Reset», «Quit», with the current values in the title.
+* Closing the window hides it to the tray; the app keeps running.
+* Single instance: launching it again sends the command to the running process.
+* «Start automatically at login» checkbox — the app starts minimized to the tray. The window has a fixed size and cannot be maximized.
+* CLI commands — handy for global keyboard shortcuts.
+* No root, no KDE patches, no background compositor effects. Idle CPU usage: 0 %.
+
+## Requirements
+
+* KDE Plasma 6, **Wayland** session (the overlay does not work on X11);
+* `ddcutil` — external monitors over DDC/CI (optional: without it, KWin and the backlight are used);
+* `brightnessctl` — optional, for the laptop backlight;
 * `PySide6` (Qt 6 Quick);
-* QML-модули: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
-* для иконки в лотке: `libayatana-appindicator`, `python-gobject`, `gtk3` (без них приложение работает, но без трея).
+* QML modules: `kirigami`, `layer-shell-qt`, `qqc2-desktop-style`;
+* for the tray icon: `libayatana-appindicator`, `python-gobject`, `gtk3` (without them the app still works, just without a tray icon).
 
 Arch Linux:
 
@@ -46,14 +54,31 @@ sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
     qqc2-desktop-style libayatana-appindicator python-gobject gtk3
 ```
 
-Проверьте, что монитор отвечает по DDC/CI:
+Debian / Ubuntu (for source installs; the `.deb` pulls dependencies automatically):
+
+```bash
+sudo apt install ddcutil brightnessctl python3-pyside6.qml \
+    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+    qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+    libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+```
+
+Fedora (the `.rpm` pulls dependencies automatically):
+
+```bash
+sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
+    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
+    python3-gobject gtk3
+```
+
+Make sure the monitor responds over DDC/CI:
 
 ```bash
 ddcutil detect
 ddcutil getvcp 10
 ```
 
-## Установка
+## Installation
 
 ```bash
 git clone https://github.com/emflekw/brightness-plus.git
@@ -61,77 +86,84 @@ cd brightness-plus
 ./install.sh
 ```
 
-Скрипт кладёт файлы в `~/.local/share/brightness-plus`, создаёт команду
-`~/.local/bin/brightness-plus` и пункт «Яркость+» в меню приложений.
-Убедитесь, что `~/.local/bin` есть в `PATH`.
+The script copies the files to `~/.local/share/brightness-plus`, creates the
+`~/.local/bin/brightness-plus` command, and adds a «Яркость+» entry to the
+application menu. Make sure `~/.local/bin` is in your `PATH`.
 
-## Готовые пакеты
+## Ready-made packages
 
-В [релизах](https://github.com/emflekw/brightness-plus/releases) лежат готовые сборки:
+Prebuilt packages are available in [releases](https://github.com/emflekw/brightness-plus/releases):
 
 * `Brightness_1.1.0_all.deb` — Debian/Ubuntu: `sudo apt install ./Brightness_1.1.0_all.deb`
 * `Brightness-1.1.0-1.noarch.rpm` — Fedora/openSUSE: `sudo dnf install ./Brightness-1.1.0-1.noarch.rpm`
 * `brightness-plus-1.1.0-1-any.pkg.tar.zst` — Arch Linux: `sudo pacman -U ./brightness-plus-1.1.0-1-any.pkg.tar.zst`
-* `Brightness-1.1.0.tar.gz` — переносимый архив: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
+* `Brightness-1.1.0.tar.gz` — portable archive: `tar -xzf Brightness-1.1.0.tar.gz && cd brightness-plus-1.1.0 && ./install.sh`
 
-Контрольные суммы — в `SHA256SUMS`.
+Checksums are in `SHA256SUMS`.
 
-## Использование
+## Usage
 
-Откройте «Яркость+» из меню приложений или запустите:
+Open «Яркость+» from the application menu or run:
 
 ```bash
 brightness-plus
 ```
 
-* **Монитор** — выберите монитор в списке; у каждого хранятся свои яркость, контраст и затемнение.
-* **Яркость монитора** — DDC/CI для внешнего монитора, KWin или подсветка для ноутбука.
-* **Контрастность** — DDC/CI (VCP 12) для внешнего монитора, программная ICC-кривая для ноутбука. При старте считывается текущий контраст монитора и запоминается как значение по умолчанию.
-* **Доп. затемнение** — чёрный слой; сильнее, чем умеет штатный ползунок KDE. С контрастом не конфликтует.
-* **Сброс** — все мониторы: яркость 100 %, затемнение 0 %, контраст — к значению, считанному при старте.
-* **Перезапустить PowerDevil** — `systemctl --user restart plasma-powerdevil.service`.
+* **Monitor** — choose a monitor in the list; each one keeps its own brightness, contrast, and dimming.
+* **Monitor brightness** — DDC/CI for an external monitor, KWin or backlight for a laptop.
+* **Contrast** — DDC/CI (VCP 12) for an external monitor, a software ICC curve for a laptop. On startup the current monitor contrast is read and remembered as the default.
+* **Extra dimming** — a black overlay; darker than KDE's built-in slider can go. It does not conflict with contrast.
+* **Reset** — all monitors: brightness 100 %, dimming 0 %, contrast back to the value read at startup.
+* **Restart PowerDevil** — `systemctl --user restart plasma-powerdevil.service`.
 
-Значения затемнения не сохраняются между запусками — после выхода экран возвращается к обычному виду. Контраст внешнего монитора живёт в самом мониторе, ICC-профиль удаляется при выходе.
+Dimming values are not saved between runs — after you quit, the screen returns to normal. External-monitor contrast lives in the monitor itself; the ICC profile is removed on exit.
 
-### Горячие клавиши
+### Keyboard shortcuts
 
-«Системные настройки → Сочетания клавиш → Команда»:
+«System Settings → Shortcuts → Command»:
 
 ```bash
-brightness-plus up 10      # ярче на 10 %
-brightness-plus down 10    # темнее на 10 %
-brightness-plus set 70     # яркость монитора 70 %
-brightness-plus contrast 70 # контрастность 70 %
-brightness-plus dim 40     # затемнение 40 %
-brightness-plus monitor 2  # выбрать монитор (1..N)
-brightness-plus reset      # всё по умолчанию
-brightness-plus powerdevil # перезапустить PowerDevil
-brightness-plus show       # открыть окно
-brightness-plus quit       # выйти
+brightness-plus up 10      # brighter by 10 %
+brightness-plus down 10    # darker by 10 %
+brightness-plus set 70     # monitor brightness 70 %
+brightness-plus dim 40     # dimming 40 %
+brightness-plus contrast 70 # contrast 70 %
+brightness-plus monitor 2  # select monitor (1..N)
+brightness-plus reset      # everything back to defaults
+brightness-plus powerdevil # restart PowerDevil
+brightness-plus show       # open the window
+brightness-plus quit       # quit
 ```
 
-## Как это работает
+## How it works
 
-* **Яркость** пишется командой `ddcutil --display N setvcp 10 V` и проверяется чтением `getvcp 10`; при занятой шине — до трёх повторов. Если выхода нет в `ddcutil` (ноутбук, экран без DDC/CI), I2C не трогается: используется `kscreenctl`/`kscreen-doctor`, затем `/sys/class/backlight` или `brightnessctl`.
-* **Контраст** для DDC/CI-монитора пишется в VCP 12 с проверкой чтением. Для ноутбука и экранов без DDC/CI создаётся временный ICC-профиль с кривой контраста, который ставится через `kscreenctl … set-icc-profile` (аналог `kscreen-doctor output.<NAME>.iccProfilePath`); при выходе исходный профиль восстанавливается.
-* **Мониторы** сопоставляются так: выходы KWin (`kscreenctl list-outputs --json`) связываются с DDC-дисплеями по DRM-коннектору (`card1-HDMI-A-1` → `HDMI-A-1`). Для каждого монитора — свой номер DDC и свой слой затемнения.
-* **Задержки и блокировки** — ползунок срабатывает с debounce 180 мс, все вызовы `ddcutil` идут через один лок с повторами при занятости шины (конфликт с PowerDevil).
-* **Затемнение** — полноэкранное окно Wayland с `zwlr_layer_shell_v1` на слое `overlay`. Включён `Qt.WindowTransparentForInput`, а регион ввода оставлен пустым, поэтому слой не перехватывает клики. Для полупрозрачности вызывается `QQuickWindow.setDefaultAlphaBuffer(True)` до создания окон.
-* **Трей** — StatusNotifierItem через `libayatana-appindicator`: штатный `QSystemTrayIcon` на Wayland в Plasma не регистрируется.
+* **Brightness** is written with `ddcutil --display N setvcp 10 V` and verified by reading `getvcp 10`; when the bus is busy it retries up to three times. If an output is not in `ddcutil` (a laptop, a screen without DDC/CI), I2C is not touched: `kscreenctl`/`kscreen-doctor` is used instead, then `/sys/class/backlight` or `brightnessctl`.
+* **Contrast** is written to VCP 12 on DDC/CI monitors and verified by reading. For laptops and screens without DDC/CI, a temporary ICC profile with a contrast curve is created and applied via `kscreenctl … set-icc-profile` (the equivalent of `kscreen-doctor output.<NAME>.iccProfilePath`); the original profile is restored on exit.
+* **Monitors** are matched like this: KWin outputs (`kscreenctl list-outputs --json`) are linked to DDC displays by DRM connector (`card1-HDMI-A-1` → `HDMI-A-1`). Each monitor has its own DDC number and its own dimming overlay.
+* **Debounce and locking** — the slider has a 180 ms debounce, all `ddcutil` calls share one lock and are retried when the bus is busy (conflict with PowerDevil).
+* **Dimming** — a fullscreen Wayland window with `zwlr_layer_shell_v1` on the `overlay` layer. `Qt.WindowTransparentForInput` is enabled and the input region is left empty, so the layer does not intercept clicks. For translucency, `QQuickWindow.setDefaultAlphaBuffer(True)` is called before any window is created.
+* **Tray** — a StatusNotifierItem via `libayatana-appindicator`: Qt's built-in `QSystemTrayIcon` does not register on Wayland in Plasma.
 
-## Ограничения
+## Limitations
 
-* Только Wayland и KDE Plasma 6 (используется `org.kde.layershell`).
-* Качество и доступность DDC/CI зависят от монитора, кабеля и порта.
-* Программный контраст на ноутбуке — это ICC-кривая: он работает, пока KWin применяет цветовой профиль, и не меняет физическую подсветку матрицы. На HDR-экранах поведение может отличаться.
-* Мультимониторный режим проверен только на одном экране: второй монитор умер, поэтому работу двух дисплеев одновременно проверить не удалось. Код рассчитан на несколько мониторов, но это не тестировалось. Помянем.
+* Wayland and KDE Plasma 6 only (uses `org.kde.layershell`).
+* DDC/CI quality and availability depend on the monitor, cable, and port.
+* Software contrast on a laptop is an ICC curve: it only works while KWin applies the colour profile and does not change the panel's physical backlight. On HDR screens the behaviour may differ.
+* Multi-monitor mode was tested on a single screen only: the second monitor died, so running two displays at once could not be verified. The code supports multiple monitors, but this was not tested. Помянем.
 
-## Удаление
+## Uninstallation
 
 ```bash
+# from the repository folder — or, if it is gone:
 ./uninstall.sh
+~/.local/share/brightness-plus/uninstall.sh
+
+# packages:
+sudo apt remove brightness-plus    # Debian / Ubuntu
+sudo dnf remove brightness-plus    # Fedora
+sudo pacman -R brightness-plus     # Arch Linux
 ```
 
-## Лицензия
+## License
 
-MIT — см. [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Brightness+ (Яркость+)
 
-[English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.md) · [Українська](README.uk.md) · [🤡 Рофлянский](README.rofl.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [🤡 Рофлянский](README.rofl.md)
 
 > 재미로 만들었고 **DeepSeek V4.1 Flash**로 바이브 코딩했습니다. 너무 진지하게 받아들이지 마세요 🙂
 
@@ -44,6 +44,23 @@ Arch Linux:
 ```bash
 sudo pacman -S --needed ddcutil pyside6 kirigami layer-shell-qt \
     qqc2-desktop-style libayatana-appindicator python-gobject gtk3
+```
+
+Debian / Ubuntu(소스에서 설치하는 경우. `.deb`는 의존성을 자동으로 설치합니다):
+
+```bash
+sudo apt install ddcutil brightnessctl python3-pyside6.qml \
+    qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
+    qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+    libayatana-appindicator3-1 python3-gi gir1.2-ayatanaappindicator3-0.1
+```
+
+Fedora(`.rpm`은 의존성을 자동으로 설치합니다):
+
+```bash
+sudo dnf install ddcutil brightnessctl python3-pyside6 kf6-kirigami \
+    layer-shell-qt qqc2-desktop-style libayatana-appindicator-gtk3 \
+    python3-gobject gtk3
 ```
 
 모니터가 DDC/CI에 응답하는지 확인하세요:
@@ -129,7 +146,14 @@ brightness-plus quit       # 종료
 ## 제거
 
 ```bash
+# 저장소 폴더에서 — 폴더가 없다면:
 ./uninstall.sh
+~/.local/share/brightness-plus/uninstall.sh
+
+# 패키지:
+sudo apt remove brightness-plus    # Debian / Ubuntu
+sudo dnf remove brightness-plus    # Fedora
+sudo pacman -R brightness-plus     # Arch Linux
 ```
 
 ## 라이선스
