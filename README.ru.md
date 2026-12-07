@@ -24,6 +24,8 @@
 | --- | --- |
 | ![Светлая тема](docs/screenshot-light.png) | ![Тёмная тема](docs/screenshot-dark.png) |
 
+![Режим GNOME](docs/screenshot-gnome.png)
+
 ![Дополнительное затемнение: 0 % и 45 %](docs/dimming-demo.png)
 
 ## Возможности

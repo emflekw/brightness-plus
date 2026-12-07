@@ -18,6 +18,8 @@ Le calque est dessiné via `zwlr_layer_shell_v1` (`LayerOverlay`), il est totale
 
 ![Capture d'écran](docs/screenshot.png)
 
+![Mode GNOME](docs/screenshot-gnome.png)
+
 ## Fonctionnalités
 
 * Curseurs de luminosité du moniteur, de contraste et d'assombrissement, bouton « Réinitialiser », indicateur du backend actif (DDC/CI, KWin ou Backlight).

@@ -18,6 +18,8 @@ Die Überlagerung wird über `zwlr_layer_shell_v1` (`LayerOverlay`) gezeichnet, 
 
 ![Screenshot](docs/screenshot.png)
 
+![GNOME-Modus](docs/screenshot-gnome.png)
+
 ## Funktionen
 
 * Regler für Monitorhelligkeit, Kontrast und Abdunkeln, «Zurücksetzen»-Button, Anzeige des aktiven Backends (DDC/CI, KWin oder Backlight).

@@ -18,6 +18,8 @@
 
 ![截图](docs/screenshot.png)
 
+![GNOME 模式](docs/screenshot-gnome.png)
+
 ## 功能
 
 * 显示器亮度、对比度、变暗滑块，「重置」按钮，当前后端指示（DDC/CI、KWin 或 Backlight）。

@@ -18,6 +18,8 @@
 
 ![스크린샷](docs/screenshot.png)
 
+![GNOME 모드](docs/screenshot-gnome.png)
+
 ## 기능
 
 * 모니터 밝기·대비·어둡게 슬라이더, «초기화» 버튼, 현재 백엔드 표시(DDC/CI, KWin, Backlight).

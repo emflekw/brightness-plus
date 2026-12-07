@@ -18,6 +18,8 @@ A camada é desenhada via `zwlr_layer_shell_v1` (`LayerOverlay`), é totalmente 
 
 ![Captura de tela](docs/screenshot.png)
 
+![Modo GNOME](docs/screenshot-gnome.png)
+
 ## Recursos
 
 * Controles de brilho do monitor, contraste e escurecimento, botão «Redefinir» e indicador do backend ativo (DDC/CI, KWin ou Backlight).

@@ -18,6 +18,8 @@ La capa se dibuja mediante `zwlr_layer_shell_v1` (`LayerOverlay`), es totalmente
 
 ![Captura de pantalla](docs/screenshot.png)
 
+![Modo GNOME](docs/screenshot-gnome.png)
+
 ## Funciones
 
 * Controles de brillo del monitor, contraste y atenuación, botón «Restablecer» e indicador del backend activo (DDC/CI, KWin o Backlight).

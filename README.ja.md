@@ -18,6 +18,8 @@
 
 ![スクリーンショット](docs/screenshot.png)
 
+![GNOME モード](docs/screenshot-gnome.png)
+
 ## 機能
 
 * モニター輝度・コントラスト・暗転のスライダー、「リセット」ボタン、現在のバックエンド表示（DDC/CI、KWin、Backlight）。

@@ -24,6 +24,8 @@ On KDE the dimming layer is drawn via `zwlr_layer_shell_v1` (`LayerOverlay`), fu
 | --- | --- |
 | ![Light theme](docs/screenshot-light.png) | ![Dark theme](docs/screenshot-dark.png) |
 
+![GNOME mode](docs/screenshot-gnome.png)
+
 ![Extra dimming: 0% vs 45%](docs/dimming-demo.png)
 
 ## Features
