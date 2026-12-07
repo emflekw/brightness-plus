@@ -27,10 +27,10 @@ On some monitors — notably **LG** — software contrast can cause banding, a w
 
 ### Packages
 
-- Debian/Ubuntu: `Brightness_1.2.1_all.deb`
-- Fedora/openSUSE: `Brightness-1.2.1-1.noarch.rpm`
-- Arch Linux: `brightness-plus-1.2.1-1-any.pkg.tar.zst`
-- Portable: `Brightness-1.2.1.tar.gz`
+- Debian/Ubuntu: `Brightness_1.2.2_all.deb`
+- Fedora/openSUSE: `Brightness-1.2.2-1.noarch.rpm`
+- Arch Linux: `brightness-plus-1.2.2-1-any.pkg.tar.zst`
+- Portable: `Brightness-1.2.2.tar.gz`
 
 Download from [GitHub releases](https://github.com/emflekw/brightness-plus/releases).
 

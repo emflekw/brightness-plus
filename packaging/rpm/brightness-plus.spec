@@ -1,5 +1,5 @@
 Name:           brightness-plus
-Version:        1.2.1
+Version:        1.2.2
 Release:        1%{?dist}
 Summary:        Brightness+ — brightness, dimming and contrast for KDE Plasma and GNOME Wayland
 License:        MIT
@@ -35,6 +35,7 @@ mkdir -p %{buildroot}%{_datadir}/brightness-plus
 install -m 0644 brightness_plus.py %{buildroot}%{_datadir}/brightness-plus/brightness_plus.py
 install -m 0644 i18n.py %{buildroot}%{_datadir}/brightness-plus/i18n.py
 install -m 0644 Main.qml %{buildroot}%{_datadir}/brightness-plus/Main.qml
+install -m 0644 MainGnome.qml %{buildroot}%{_datadir}/brightness-plus/MainGnome.qml
 install -m 0644 Overlay.qml %{buildroot}%{_datadir}/brightness-plus/Overlay.qml
 install -m 0644 OverlayGnome.qml %{buildroot}%{_datadir}/brightness-plus/OverlayGnome.qml
 install -m 0644 share/brightness-plus.svg %{buildroot}%{_datadir}/brightness-plus/brightness-plus.svg
@@ -71,6 +72,13 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor 2>/dev/null || :
 %{_datadir}/icons/hicolor/scalable/apps/brightness-plus.svg
 
 %changelog
+* Mon Dec 07 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.2-1
+- GNOME mode now uses its own compact Adwaita-style interface; the KDE
+  look is unchanged.
+- On GNOME Wayland the window requests the Adwaita title bar when the
+  Qt decoration plugin is available.
+- Window height follows the active tab and is capped to the screen.
+
 * Sun Dec 06 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.1-1
 - GNOME dimming and contrast now go through a corrected VCGT curve in the
   colord ICC profile, so the LG monitor dims and contrast is visible.

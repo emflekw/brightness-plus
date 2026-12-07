@@ -50,7 +50,7 @@ from PySide6.QtQuick import QQuickWindow
 import i18n
 
 APP_ID = "brightness-plus"
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QML_DIR = "/usr/lib/qt6/qml"  # системные QML-модули (Kirigami, layer-shell)
 
@@ -457,6 +457,10 @@ class Brightness(QObject):
 
     def _get_is_gnome(self) -> bool:
         return self._is_gnome
+
+    def ui_file(self) -> str:
+        """QML-файл интерфейса: отдельный Adwaita-вид для GNOME."""
+        return "MainGnome.qml" if self._is_gnome else "Main.qml"
 
     def _get_ddc_available(self) -> bool:
         return bool(self._ddc)
@@ -1754,6 +1758,20 @@ class AyatanaTray:
             pass
 
 
+def _prefer_adwaita_decorations(desktop_mode: str) -> None:
+    """В GNOME включаем Adwaita-заголовок окна для Qt/Wayland, если он есть.
+
+    Без этого Qt рисует свой «брадентный» заголовок, который в GNOME
+    выглядит чужеродно. Если плагина нет, Qt сам откатится на запасной.
+    """
+    desktop = (
+        os.environ.get("XDG_CURRENT_DESKTOP", "")
+        + " " + os.environ.get("XDG_SESSION_DESKTOP", "")
+    ).lower()
+    if desktop_mode == "gnome" or (desktop_mode == "auto" and "gnome" in desktop):
+        os.environ.setdefault("QT_WAYLAND_DECORATION", "adwaita")
+
+
 def main() -> int:
     if len(sys.argv) == 2 and sys.argv[1] in ("--version", "-V", "version"):
         print(f"brightness-plus {__version__}")
@@ -1764,6 +1782,7 @@ def main() -> int:
 
     config = _load_config()
     desktop_mode = str(config.get("desktop") or "auto")
+    _prefer_adwaita_decorations(desktop_mode)
     language = str(config.get("language") or "")
     if language not in i18n.LANGUAGE_CODES:
         language = i18n.detect_language()
@@ -1800,7 +1819,7 @@ def main() -> int:
     engine.warnings.connect(_qml_warnings)
     engine.addImportPath(QML_DIR)
     engine.rootContext().setContextProperty("backend", backend)
-    engine.load(os.path.join(HERE, "Main.qml"))
+    engine.load(os.path.join(HERE, backend.ui_file()))
     if not engine.rootObjects():
         return 1
 
