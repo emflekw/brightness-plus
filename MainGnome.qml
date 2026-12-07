@@ -142,20 +142,48 @@ ApplicationWindow {
             font.pointSize: 11
         }
 
+        // Попап рисуем сами: иначе в тёмной теме он может остаться
+        // светлым, и светлый текст делегатов становится невидимым.
+        // Fusion не задаёт y попапа, поэтому он открывался поверх поля.
+        popup.y: control.height
+
+        // Не выпускаем список за нижний край окна: он прокручивается.
+        popup.height: Math.min(
+            (control.popup.contentItem
+                ? control.popup.contentItem.implicitHeight : 0) + 8,
+            Math.max(140, control.Window.height
+                - control.mapToItem(null, 0, control.height).y - 16))
+
+        popup.background: Rectangle {
+            implicitWidth: control.width
+            radius: 8
+            color: control.theme.card
+            border.width: 1
+            border.color: control.theme.border
+        }
+
+        popup.padding: 4
+
         delegate: ItemDelegate {
             id: item
 
             width: control.width
+            implicitHeight: 30
+            text: control.textAt(index)
+            highlighted: control.highlightedIndex === index
 
             contentItem: Label {
                 text: item.text
                 color: control.theme.text
                 font.pointSize: 9
                 leftPadding: 10
+                rightPadding: 10
                 verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
             }
 
             background: Rectangle {
+                radius: 6
                 color: item.highlighted ? control.theme.hover : "transparent"
             }
         }
@@ -176,6 +204,17 @@ ApplicationWindow {
             theme: theme
             model: backend.monitors
             onActivated: backend.selectMonitor(currentIndex)
+
+            // Модель может наполниться уже после загрузки QML.
+            // Тогда currentIndex остаётся -1, и поле выглядит пустым.
+            Component.onCompleted: {
+                if (count > 0)
+                    currentIndex = Math.max(0, backend.monitorIndex)
+            }
+            onCountChanged: {
+                if (count > 0 && currentIndex < 0)
+                    currentIndex = Math.max(0, backend.monitorIndex)
+            }
 
             Connections {
                 target: backend
@@ -502,6 +541,10 @@ ApplicationWindow {
                             theme: theme
                             model: backend.languageNames
                             Component.onCompleted: currentIndex = backend.languageIndex
+                            onCountChanged: {
+                                if (count > 0 && currentIndex < 0)
+                                    currentIndex = backend.languageIndex
+                            }
                             onActivated: backend.setLanguage(
                                 backend.languageCodes[currentIndex])
 
@@ -538,6 +581,10 @@ ApplicationWindow {
                                 backend.ui.mode_gnome
                             ]
                             Component.onCompleted: currentIndex = backend.desktopModeIndex
+                            onCountChanged: {
+                                if (count > 0 && currentIndex < 0)
+                                    currentIndex = backend.desktopModeIndex
+                            }
                             onActivated: backend.setDesktopMode(
                                 ["auto", "kde", "gnome"][currentIndex])
 

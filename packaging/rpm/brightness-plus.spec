@@ -1,5 +1,5 @@
 Name:           brightness-plus
-Version:        1.2.2
+Version:        1.2.3
 Release:        1%{?dist}
 Summary:        Brightness+ — brightness, dimming and contrast for KDE Plasma and GNOME Wayland
 License:        MIT
@@ -72,6 +72,10 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor 2>/dev/null || :
 %{_datadir}/icons/hicolor/scalable/apps/brightness-plus.svg
 
 %changelog
+* Mon Dec 07 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.3-1
+- Fixed the GNOME selection menus: ComboBox delegates now show their
+  labels, and the popup opens below the field instead of over it.
+
 * Mon Dec 07 2026 emflekw <282206632+emflekw@users.noreply.github.com> - 1.2.2-1
 - GNOME mode now uses its own compact Adwaita-style interface; the KDE
   look is unchanged.

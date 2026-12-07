@@ -1,6 +1,6 @@
 # Maintainer: emflekw <282206632+emflekw@users.noreply.github.com>
 pkgname=brightness-plus
-pkgver=1.2.2
+pkgver=1.2.3
 pkgrel=1
 pkgdesc="Brightness, dimming and contrast for KDE Plasma and GNOME Wayland"
 arch=('any')

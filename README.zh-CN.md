@@ -93,10 +93,10 @@ cd brightness-plus
 
 [Releases](https://github.com/emflekw/brightness-plus/releases) 页面提供现成安装包：
 
-* `Brightness_1.2.2_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.2_all.deb`
-* `Brightness-1.2.2-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.2-1.noarch.rpm`
-* `brightness-plus-1.2.2-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.2-1-any.pkg.tar.zst`
-* `Brightness-1.2.2.tar.gz` — 便携归档：`tar -xzf Brightness-1.2.2.tar.gz && cd brightness-plus-1.2.2 && ./install.sh`
+* `Brightness_1.2.3_all.deb` — Debian/Ubuntu：`sudo apt install ./Brightness_1.2.3_all.deb`
+* `Brightness-1.2.3-1.noarch.rpm` — Fedora/openSUSE：`sudo dnf install ./Brightness-1.2.3-1.noarch.rpm`
+* `brightness-plus-1.2.3-1-any.pkg.tar.zst` — Arch Linux：`sudo pacman -U ./brightness-plus-1.2.3-1-any.pkg.tar.zst`
+* `Brightness-1.2.3.tar.gz` — 便携归档：`tar -xzf Brightness-1.2.3.tar.gz && cd brightness-plus-1.2.3 && ./install.sh`
 
 校验和见 `SHA256SUMS`。
 

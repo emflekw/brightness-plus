@@ -50,7 +50,7 @@ from PySide6.QtQuick import QQuickWindow
 import i18n
 
 APP_ID = "brightness-plus"
-__version__ = "1.2.2"
+__version__ = "1.2.3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QML_DIR = "/usr/lib/qt6/qml"  # системные QML-модули (Kirigami, layer-shell)
 
